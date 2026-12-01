@@ -1,6 +1,6 @@
 name = "Chion"
 uuid = "d76e9efd-0eaf-4f3e-a1bf-7ee81c31eef7"
-version = "0.2.0"
+version = "0.9.0"
 authors = ["Nils Bochow <nils.bochow@awi.de>", "Alexander Robinson <alexander.robinson@awi.de>"]
 
 [deps]
