@@ -1,6 +1,6 @@
 #=
 Physical constants and scheme choices of the models, one immutable, concretely typed struct per
-model: `Params` for `BESSIModel`, `PDDParams` and `ITMParams` for the bulk
+model: `Params` for `ChionModel`, `PDDParams` and `ITMParams` for the bulk
 models. Every keyword of the constructors is a field; unknown keywords throw.
 =#
 
@@ -68,13 +68,13 @@ end
 _integer_fields(::Type) = ()
 
 # ---------------------------------------------------------------------------
-# BESSI
+# ChionModel
 # ---------------------------------------------------------------------------
 
 """
 $(TYPEDEF)
 
-All physical constants and scheme choices of a [`BESSIModel`](@ref), in one immutable, concretely
+All physical constants and scheme choices of a [`ChionModel`](@ref), in one immutable, concretely
 typed struct. Build it with the keyword constructor, which fills in the defaults, the Greenland
 calibration against MAR v3.14.3 (daily forcing):
 

@@ -14,7 +14,7 @@ function _forcing(ndays = 10)
         wind_speed = 4.0, relative_humidity = 0.8, latitude_deg = 68.0, surface_height = 900.0)
 end
 
-_model(; kwargs...) = BESSIModel(Grid(5; layering = Layering(Ntot = 8)); forcing = _forcing(), kwargs...)
+_model(; kwargs...) = ChionModel(Grid(5; layering = Layering(Ntot = 8)); forcing = _forcing(), kwargs...)
 
 @testset "Reactant backend" begin
     cpu = _model()

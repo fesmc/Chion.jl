@@ -7,7 +7,7 @@ function _bc_model(boundary; ndays = 30, snowfall_mm_day = 0.0, layering = Layer
     forcing = SnowpackForcing(; dt_days = ones(ndays), ncol = 1, air_temperature_c = -20.0,
         snowfall_mm_day, rainfall_mm_day = 0.0, shortwave_down = 0.0, latitude_deg = 70.0)
     params = Params(; temperature_init, diurnal_cycle = NoDiurnalCycle())
-    return BESSIModel(Grid(1; layering); forcing, params, boundary)
+    return ChionModel(Grid(1; layering); forcing, params, boundary)
 end
 
 _enthalpy(model) = column_enthalpy(model, 1)
@@ -75,20 +75,20 @@ _temperatures(model) = vcat(model.temperature[1:model.N[1], 1], model.ice_temper
         forcing = SnowpackForcing(; dt_days = ones(30), ncol = 3, air_temperature_c = -20.0, snowfall_mm_day = 0.0,
             rainfall_mm_day = 0.0, shortwave_down = 0.0, latitude_deg = 70.0)
         params = Params(; temperature_init = 250.0, diurnal_cycle = NoDiurnalCycle())
-        model = BESSIModel(Grid(3); forcing, params,
+        model = ChionModel(Grid(3); forcing, params,
             boundary = BoundaryConditions(surface = PrescribedSurfaceFlux(0.0), bottom = GeothermalFlux(q)))
         H0 = [column_enthalpy(model, c) for c in 1:3]
         integrate!(model, 1:30)
         @test [column_enthalpy(model, c) for c in 1:3] .- H0 ≈ q .* seconds rtol = 1e-9
         # Per-column Dirichlet ends, updated with set_boundary! (e.g. from an ice-sheet model).
-        model = BESSIModel(Grid(3); forcing = SnowpackForcing(; dt_days = ones(365), ncol = 3, air_temperature_c = -20.0,
+        model = ChionModel(Grid(3); forcing = SnowpackForcing(; dt_days = ones(365), ncol = 3, air_temperature_c = -20.0,
                 snowfall_mm_day = 0.0, rainfall_mm_day = 0.0, shortwave_down = 0.0, latitude_deg = 70.0), params,
             boundary = BoundaryConditions(surface = PrescribedSurfaceTemperature([255.0, 260.0, 265.0]),
                 bottom = PrescribedBottomTemperature(fill(255.0, 3))))
         set_boundary!(model, :bottom, [255.0, 260.0, 265.0])
         integrate!(model, 1:365)
         @test all(c -> all(T -> isapprox(T, (255.0, 260.0, 265.0)[c]; atol = 1e-6), model.ice_temperature[:, c]), 1:3)
-        @test_throws ArgumentError BESSIModel(Grid(3); forcing, params, boundary = BoundaryConditions(bottom = GeothermalFlux([1.0, 2.0])))
+        @test_throws ArgumentError ChionModel(Grid(3); forcing, params, boundary = BoundaryConditions(bottom = GeothermalFlux([1.0, 2.0])))
         @test_throws ArgumentError set_boundary!(model, :bottom, [1.0, 2.0])
         @test_throws ArgumentError set_boundary!(model, :bottom, [255.0, -1.0, 265.0])
     end
@@ -97,7 +97,7 @@ _temperatures(model) = vcat(model.temperature[1:model.N[1], 1], model.ice_temper
         @test BoundaryConditions() == BoundaryConditions(SurfaceEnergyBalance(), Insulated())
         model = _bc_model(BoundaryConditions(bottom = GeothermalFlux(0.06)))
         @test model.boundary.bottom === GeothermalFlux(0.06)
-        model32 = BESSIModel(Grid(1; NF = Float32); forcing = model.forcing.source, params = Params(NF = Float32),
+        model32 = ChionModel(Grid(1; NF = Float32); forcing = model.forcing.source, params = Params(NF = Float32),
             boundary = BoundaryConditions(bottom = GeothermalFlux(0.06)))
         @test model32.boundary.bottom === GeothermalFlux(0.06f0)
         @test_throws ArgumentError _bc_model(BoundaryConditions(surface = PrescribedSurfaceTemperature(-1.0)))

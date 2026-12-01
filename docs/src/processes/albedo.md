@@ -156,7 +156,7 @@ params = Params(
     alpha_wet=0.60,
     alpha_ice=0.40,
 )
-model = BESSIModel(grid; forcing, params)
+model = ChionModel(grid; forcing, params)
 ```
 
 ## SEMIX Scheme

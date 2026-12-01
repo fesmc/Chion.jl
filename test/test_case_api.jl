@@ -23,8 +23,8 @@ _placeholder_forcing(ncol::Integer = 1) = SnowpackForcing(
     latitude_deg      = 70.0,
 )
 
-_bessi_model(grid::Grid; params = Params(; NF = Chion.number_type(grid)), forcing = _placeholder_forcing(grid.ncol)) =
-    BESSIModel(grid; forcing, params)
+_chion_model(grid::Grid; params = Params(; NF = Chion.number_type(grid)), forcing = _placeholder_forcing(grid.ncol)) =
+    ChionModel(grid; forcing, params)
 
 function _sample_forcing()
     return SnowpackForcing(
@@ -54,7 +54,7 @@ end
 function _sample_model_forcing_grid()
     grid = _sample_grid()
     forcing = _sample_forcing()
-    model = BESSIModel(grid; forcing)
+    model = ChionModel(grid; forcing)
     return model, forcing, grid
 end
 
@@ -127,8 +127,8 @@ end
 @testset "Run API" begin
     @testset "Refreezing correction scales cold-content capacity" begin
         grid = Grid(1)
-        @test _bessi_model(grid).refreezing_correction == 1.0
-        @test _bessi_model(grid; params = Params(refreezing_correction=1.5)).refreezing_correction == 1.5
+        @test _chion_model(grid).refreezing_correction == 1.0
+        @test _chion_model(grid; params = Params(refreezing_correction=1.5)).refreezing_correction == 1.5
         @test_throws ArgumentError Params(refreezing_correction=0.0)
 
         function corrected_refreezing(factor)
@@ -212,7 +212,7 @@ end
     # The old models set `D_sh = 0`, which only acts in the BESSI turbulent-flux scheme; the
     # sensible and latent fluxes are prescribed (zero) in these solves, so it is not needed.
     @testset "Energy-flux two-layer diffusion uses physical interface conductance" begin
-        model = _bessi_model(Grid(1; layering=Layering(Ntot=2, ice_substrate_layers=0));
+        model = _chion_model(Grid(1; layering=Layering(Ntot=2, ice_substrate_layers=0));
             params = Params(ϵ_snow=0.0))
         state = model.state
         state.N[1] = 2
@@ -240,7 +240,7 @@ end
     end
 
     @testset "Robin surface boundary melts over a subfreezing top-cell centre" begin
-        model = _bessi_model(Grid(1; layering=Layering(Ntot=1, ice_substrate_layers=0));
+        model = _chion_model(Grid(1; layering=Layering(Ntot=1, ice_substrate_layers=0));
             params = Params(ϵ_snow=0.0))
         state = model.state
         state.N[1] = 1
@@ -260,7 +260,7 @@ end
     end
 
     @testset "Robin melting boundary retains subsurface conduction" begin
-        model = _bessi_model(Grid(1; layering=Layering(Ntot=2, ice_substrate_layers=0));
+        model = _chion_model(Grid(1; layering=Layering(Ntot=2, ice_substrate_layers=0));
             params = Params(ϵ_snow=0.0))
         state = model.state
         state.N[1] = 2
@@ -283,7 +283,7 @@ end
     end
 
     @testset "Fresh snow on bare ice takes the air temperature in every new layer" begin
-        model = _bessi_model(Grid(1); params = Params(diurnal_cycle=NoDiurnalCycle()))
+        model = _chion_model(Grid(1); params = Params(diurnal_cycle=NoDiurnalCycle()))
         state = model.state
         state.ice_temperature .= 250.0
         state.Tsrf[1] = 250.0
@@ -299,7 +299,7 @@ end
     end
 
     @testset "Trace snowfall on bare ice cannot store rain unseen" begin
-        model = _bessi_model(Grid(1); params = Params(diurnal_cycle=NoDiurnalCycle()))
+        model = _chion_model(Grid(1); params = Params(diurnal_cycle=NoDiurnalCycle()))
         state = model.state
         fields = Chion.get_fields(state)
         workspace = model.cache.workspace
@@ -320,7 +320,7 @@ end
     end
 
     @testset "Public energy solve couples the ice substrate on bare ice" begin
-        model = _bessi_model(Grid(1))
+        model = _chion_model(Grid(1))
         state = model.state
         state.ice_temperature .= model.params.T0
         state.Tsrf[1] = model.params.T0
@@ -333,15 +333,15 @@ end
             scratch=Chion.EnergyWorkspace(state.mass, Float64, 1, 1), q_sw_net=0.0, q_lw_down=0.0, q_sh=0.0, q_lh=0.0)
     end
 
-    @testset "BESSIModel scheme types" begin
+    @testset "ChionModel scheme types" begin
         grid = Grid(1)
-        m1 = _bessi_model(grid; params = Params(albedo_scheme=DynamicAlbedo()))
-        m2 = _bessi_model(grid; params = Params(albedo_scheme=ConstantAlbedo()))
-        m3 = _bessi_model(grid; params = Params(albedo_scheme=AgingAlbedo()))
-        m4 = _bessi_model(grid; params = Params(densification_scheme=HTESSELDensification()))
-        m5 = _bessi_model(grid; params = Params(fresh_snow_density_scheme=ParameterizedFreshSnowDensity()))
-        m6 = _bessi_model(grid)
-        m7 = _bessi_model(grid; params = Params(turbulent_flux_scheme=BESSITurbulentFluxes()))
+        m1 = _chion_model(grid; params = Params(albedo_scheme=DynamicAlbedo()))
+        m2 = _chion_model(grid; params = Params(albedo_scheme=ConstantAlbedo()))
+        m3 = _chion_model(grid; params = Params(albedo_scheme=AgingAlbedo()))
+        m4 = _chion_model(grid; params = Params(densification_scheme=HTESSELDensification()))
+        m5 = _chion_model(grid; params = Params(fresh_snow_density_scheme=ParameterizedFreshSnowDensity()))
+        m6 = _chion_model(grid)
+        m7 = _chion_model(grid; params = Params(turbulent_flux_scheme=BESSITurbulentFluxes()))
         @test m1.params.albedo_scheme isa DynamicAlbedo
         @test m2.params.albedo_scheme isa ConstantAlbedo
         @test m3.params.albedo_scheme isa AgingAlbedo
@@ -373,7 +373,7 @@ end
         end
         @test Params(diurnal_cycle=DiurnalSubsteps()).diurnal_cycle isa DiurnalSubsteps
         @test_throws ArgumentError Params(diurnal_shortwave=true)
-        @test_throws MethodError BESSIModel(grid; forcing=_placeholder_forcing(), diurnal_shortwave=true)
+        @test_throws MethodError ChionModel(grid; forcing=_placeholder_forcing(), diurnal_shortwave=true)
         @test PDDParams(method=PISMPDD()).method isa PISMPDD
         @test PDDParams().method isa SimplePDD
         @test PDDModel(grid; forcing=_placeholder_forcing(), params=PDDParams(method=PISMPDD())).params.method isa PISMPDD
@@ -416,7 +416,7 @@ end
     end
 
     @testset "aging albedo follows snowfall age" begin
-        model = _bessi_model(Grid(1); params = Params(albedo_scheme=AgingAlbedo()))
+        model = _chion_model(Grid(1); params = Params(albedo_scheme=AgingAlbedo()))
         state = model.state
         params = model.params
         state.N[1] = 1
@@ -690,7 +690,7 @@ end
             q_sh=[0.0],
             q_lh=[0.0],
         )
-        model = BESSIModel(Grid(1; layering=Layering(Ntot=4)); forcing, params)
+        model = ChionModel(Grid(1; layering=Layering(Ntot=4)); forcing, params)
         sim = Simulation(model; verbose=false)
 
         run!(sim)
@@ -720,7 +720,7 @@ end
             relative_humidity=[0.0],
             air_pressure=[101325.0],
         )
-        model = BESSIModel(Grid(1; layering=Layering(Ntot=1)); forcing, params)
+        model = ChionModel(Grid(1; layering=Layering(Ntot=1)); forcing, params)
         state = model.state
         state.N[1] = 1
         state.mass[1, 1] = 100.0
@@ -735,9 +735,9 @@ end
         @test state.mass[1, 1] ≈ 100.0 + expected rtol=1e-12
     end
 
-    @testset "BESSI KA interval step matches serial column stepping" begin
+    @testset "ChionModel KA interval step matches serial column stepping" begin
         serial, forcing, grid = _sample_model_forcing_grid()
-        stepped = BESSIModel(grid; forcing)
+        stepped = ChionModel(grid; forcing)
         serial_fields = Chion.get_fields(serial.state)
 
         for time_index in eachindex(forcing.time_values)
@@ -786,7 +786,7 @@ end
         sim_run = Simulation(model_a; verbose=false)
         run!(sim_run)
 
-        model_b = BESSIModel(grid; forcing)
+        model_b = ChionModel(grid; forcing)
         sim_manual = Simulation(model_b; verbose=false)
         steps = 0
         while !finished(sim_manual)
@@ -811,7 +811,7 @@ end
             @. expected_temperature_sum += expected_model.state.Tsrf * forcing.dt_days[time_index]
         end
 
-        coupled_sim = Simulation(BESSIModel(grid; forcing); verbose=false)
+        coupled_sim = Simulation(ChionModel(grid; forcing); verbose=false)
         coupling = yearly_step!(coupled_sim)
 
         @test coupling.year == 2001
@@ -834,10 +834,10 @@ end
             rainfall_mm_day=[0.0],
             shortwave_down=[100.0],
         )
-        scheduled = BESSIModel(grid; forcing, params)
+        scheduled = ChionModel(grid; forcing, params)
         run!(Simulation(scheduled; verbose=false))
 
-        external = BESSIModel(grid; forcing, params)
+        external = ChionModel(grid; forcing, params)
         sim = Simulation(external; verbose=false)
         time_step!(sim)
 
@@ -855,7 +855,7 @@ end
             rainfall_mm_day=0.0,
             shortwave_down=100.0,
         )
-        model = BESSIModel(grid; forcing, params=Params(diurnal_cycle=NoDiurnalCycle()))
+        model = ChionModel(grid; forcing, params=Params(diurnal_cycle=NoDiurnalCycle()))
         surface_height = [0.0, 1000.0]
 
         set_input!(model, :surface_height, surface_height)
@@ -884,13 +884,13 @@ end
             rainfall_mm_day=0.0,
             shortwave_down=[100.0, 120.0],
         )
-        sim = run!(Simulation(BESSIModel(grid; forcing, params); verbose=false))
+        sim = run!(Simulation(ChionModel(grid; forcing, params); verbose=false))
         @test finished(sim)
         @test isempty(sim.output.outputs)
 
         mktempdir() do dir
             path = joinpath(dir, "column.nc")
-            run!(Simulation(BESSIModel(grid; forcing, params); verbose=false,
+            run!(Simulation(ChionModel(grid; forcing, params); verbose=false,
                 output=[Output(path; variables=[:thickness], frequency=:step, kind=:snapshot)]))
             ds = NCDataset(path)
             @test !haskey(ds.dim, "x")
@@ -916,7 +916,7 @@ end
             @test collect(zip(masked.grid.js, masked.grid.is)) == [(1, 1), (1, 2)]
             @test masked.grid.mask == [100.0 75.0; 0.0 25.0]
 
-            model = BESSIModel(Grid(loaded.grid; layering=Layering(Ntot=4));
+            model = ChionModel(Grid(loaded.grid; layering=Layering(Ntot=4));
                 forcing=Forcing(loaded.forcing; grid=loaded.grid),
                 params=Params(diurnal_cycle=NoDiurnalCycle()))
             sim = run!(Simulation(model; verbose=false))
@@ -961,9 +961,9 @@ end
             end
             @test_logs (:warn,) match_mode=:any Chion._load_year(Forcing(pattern; format=:generic, cache), 2001)
             # Runs read through the cache like through the files.
-            model = BESSIModel(Grid(cached_forcing; layering=Layering(Ntot=4)); forcing=cached_forcing,
+            model = ChionModel(Grid(cached_forcing; layering=Layering(Ntot=4)); forcing=cached_forcing,
                 params=Params(diurnal_cycle=NoDiurnalCycle()))
-            reference = BESSIModel(Grid(direct.grid; layering=Layering(Ntot=4));
+            reference = ChionModel(Grid(direct.grid; layering=Layering(Ntot=4));
                 forcing=Forcing(pattern; format=:generic), params=Params(diurnal_cycle=NoDiurnalCycle()))
             run!(Simulation(model; verbose=false))
             run!(Simulation(reference; verbose=false))

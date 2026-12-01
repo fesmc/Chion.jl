@@ -15,7 +15,7 @@ using CUDA                        # only for the GPU
 
 forcing = Forcing("/data/MAR/MARv3.14.3-10km-daily-ERA5-{year}.nc"; surface_fluxes=:parameterized)
 grid = Grid(forcing; layering=Layering(Ntot=15))
-model = BESSIModel(grid; forcing, backend=CUDABackend())    # CPU() (threads) by default
+model = ChionModel(grid; forcing, backend=CUDABackend())    # CPU() (threads) by default
 
 sim = Simulation(model;
     years=1940:2026,
@@ -27,11 +27,11 @@ run!(sim)                         # returns sim; the final state is sim.model.st
 smbstats(sim)                     # column means (kg m⁻²) and totals (Gt) of the mass fluxes
 ```
 
-`BESSIModel(forcing; NF, layering, params, backend, state)` builds the [`Grid`](@ref) on the
-forcing columns; `BESSIModel(grid; forcing, …)` takes a grid built separately (see
+`ChionModel(forcing; NF, layering, params, backend, state)` builds the [`Grid`](@ref) on the
+forcing columns; `ChionModel(grid; forcing, …)` takes a grid built separately (see
 [Models And Coupling](models.md)). A GPU backend needs `using CUDA` first (configuration files
 run with `run_config` load it themselves); `to_backend(model, CUDABackend())` moves an existing
-model. `BESSIModel(...; state=...)` starts from a given host state (e.g. from `cpu_state`)
+model. `ChionModel(...; state=...)` starts from a given host state (e.g. from `cpu_state`)
 instead of the initial state of the parameters.
 
 ## Run directory and restarts
@@ -81,7 +81,7 @@ Keywords of the file constructors:
   from `SWD − SWU`, `LWD`, `SHF`, `LHF` and the albedo `AL2`; use
   `Params(albedo_scheme = PrescribedAlbedo())` in the model), `:parameterized` leaves them to Chion, `:albedo` keeps only the albedo (Chion computes
   the energy fluxes with it; use `PrescribedAlbedo()`), `:as_loaded` keeps whatever the loader
-  provides. With the default `:prescribed` and a default `BESSIModel` (dynamic albedo), the MAR
+  provides. With the default `:prescribed` and a default `ChionModel` (dynamic albedo), the MAR
   fluxes are combined with Chion's own albedo; pass `surface_fluxes=:parameterized` for a fully
   parameterised energy balance.
 - `variables`: names of a generic file, e.g. `(air_temperature="t2m", snowfall="sf",
@@ -101,7 +101,7 @@ Keywords of the file constructors:
 
 `forcing_grid(forcing)`, `forcing_years(forcing)`, `forcing_area(forcing)` and
 `load_forcing_year(forcing, year)` give access to the data, and `slice_forcing(f, r)` restricts
-a `SnowpackForcing` to the time indices `r`; `Grid(forcing)` and `BESSIModel(forcing; kwargs...)`
+a `SnowpackForcing` to the time indices `r`; `Grid(forcing)` and `ChionModel(forcing; kwargs...)`
 build a grid and a model on the forcing columns. `relabel_year(snowpack_forcing, year)` moves the time
 stamps of one year's forcing to another year (the solar geometry stays), for running the weather
 of base years as future years, e.g. for a delta-method projection.
@@ -149,7 +149,7 @@ NetCDF files from a `Simulation` use a `time` dimension with `time_bnds`. The fu
 at every forcing step is `Output(path; variables=[:mass, :density, :temperature, …],
 frequency=EveryStep(), kind=Snapshot())`.
 `available_output_variables(model)` lists the variables a model can write. The table below is
-for `BESSIModel`; `PDDModel` and `ITMModel` write the forcing fluxes and their own state and
+for `ChionModel`; `PDDModel` and `ITMModel` write the forcing fluxes and their own state and
 budget fields (`snowpack_swe`, `smb_ice`, `runoff`, … and `H_snow`, `melt`, `refreezing`, …).
 
 | Variable | Kind | Units | |
@@ -203,7 +203,7 @@ surface_fluxes = "parameterized"
 Ntot = 15
 
 [model]                       # model type, named setup, number type and Params fields
-type = "bessi"
+type = "chion"
 setup = "GrISv1"              # or "AISv1", the Antarctic calibration
 number_type = "Float64"
 albedo_scheme = "dynamic"     # a scheme by name, with its default coefficients
@@ -236,7 +236,7 @@ Further keys:
 | top level | `name`, `backend` (`threads` or `gpu`), `output_dir`, `restart_every`, `years` (`[first, last]`, `"1940:2026"` or one year), `repeat` |
 | `[forcing]` | `path`, `format`, `surface_fluxes`, `files`, `mask = ["MSK", 50]`, `wind`, `area`, `cache` (a directory, relative to the file), `area_file`, `variables = {air_temperature = "t2m", …}`, `options = {…}` (other `Forcing` keywords) |
 | `[grid]` | any [`Layering`](@ref) field, e.g. `Ntot = 20`, `near_surface_layer_max_thicknesses_m = [0.02, 0.05, 0.1, 0.3]`, `ice_substrate_layers = 0` |
-| `[model]` | `type = "bessi"`, `"pdd"` or `"itm"`; `setup = "GrISv1"` or `"AISv1"` (BESSI only); `number_type = "Float32"`; any field of [`Params`](@ref), [`PDDParams`](@ref) or [`ITMParams`](@ref), e.g. `alpha_dry = 0.84`, `albedo_scheme = "aging"`, `[model.albedo_scheme] type = "aging", cold_timescale_days = 15`, `method = "pism"` |
+| `[model]` | `type = "chion"`, `"pdd"` or `"itm"`; `setup = "GrISv1"` or `"AISv1"` (`chion` only); `number_type = "Float32"`; any field of [`Params`](@ref), [`PDDParams`](@ref) or [`ITMParams`](@ref), e.g. `alpha_dry = 0.84`, `albedo_scheme = "aging"`, `[model.albedo_scheme] type = "aging", cold_timescale_days = 15`, `method = "pism"` |
 | `[spinup]` | `type`, `years`, `cycles`; for `climatology` a `path` and an optional `[spinup.forcing]` table that overrides `[forcing]` |
 | `[[output]]` | `file`, `variables`, `frequency`, `aggregate`, `kind`, `period = [1980, 2017]`, `depths = {start = 0, stop = 20, step = 0.5}`, `snow_cover_threshold` |
 

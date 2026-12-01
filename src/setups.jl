@@ -13,7 +13,7 @@ _setup_output(dir) = dir === nothing ? OutputConfig() : OutputConfig(; dir, outp
         params = ParamsGrISv1(; NF), dir = nothing, forcing_cache = nothing, name = "greenland_mar_v1",
         verbose = true)
 
-The Greenland run of the Chion paper: `BESSIModel` with the Greenland calibration on the ice columns
+The Greenland run of the Chion paper: `ChionModel` with the Greenland calibration on the ice columns
 (MAR mask ≥ 50 %) of daily MAR v3.14.3 (10 km, ERA5), five spin-up cycles of 1940–1969, then
 1940–2026. `path` is the pattern of the yearly MAR files with `{year}`; `files` replaces single
 years (the paper used a repaired 2026 file). `surface_fluxes = :prescribed` (with
@@ -27,7 +27,7 @@ function SimulationGreenlandMARv1(path::AbstractString; years = 1940:2026,
         params = ParamsGrISv1(; NF), dir = nothing, forcing_cache = nothing, name::AbstractString = "greenland_mar_v1",
         verbose::Bool = true)
     forcing = Forcing(path; format = :mar, surface_fluxes, files, cache = forcing_cache)
-    model = BESSIModel(Grid(forcing; NF = number_type(params)); forcing, params, backend)
+    model = ChionModel(Grid(forcing; NF = number_type(params)); forcing, params, backend)
     return Simulation(model; years, spinup, output = _setup_output(dir), name, verbose)
 end
 
@@ -37,7 +37,7 @@ end
         params = ParamsGrISv1(; NF), dir = nothing, forcing_cache = nothing, name = "antarctica_mar_v1",
         verbose = true)
 
-The Antarctic run of the Chion paper: `BESSIModel` on the ice columns of daily MAR v3.14.3
+The Antarctic run of the Chion paper: `ChionModel` on the ice columns of daily MAR v3.14.3
 (27.5 km, ERA5), spun up with `spinup_years` repetitions of the single-year file `climatology`
 (the paper: 200 years of 1979), then 1979–2026. The paper used the Greenland calibration;
 `params = ParamsAISv1(; NF)` gives the Antarctic one. `area_file` is a MAR file with the cell
@@ -50,7 +50,7 @@ function SimulationAntarcticaMARv1(path::AbstractString, climatology::AbstractSt
         dir = nothing, forcing_cache = nothing, name::AbstractString = "antarctica_mar_v1", verbose::Bool = true)
     forcing = Forcing(path; format = :mar, surface_fluxes, area_file, cache = forcing_cache)
     spinup_forcing = Forcing(climatology; format = :mar, surface_fluxes, area_file, cache = forcing_cache)
-    model = BESSIModel(Grid(forcing; NF = number_type(params)); forcing, params, backend)
+    model = ChionModel(Grid(forcing; NF = number_type(params)); forcing, params, backend)
     spinup = spinup_years > 0 ? ClimatologySpinup(spinup_forcing; years = spinup_years) : NoSpinup()
     return Simulation(model; years, spinup, output = _setup_output(dir), name, verbose)
 end

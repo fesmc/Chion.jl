@@ -16,7 +16,7 @@ order of processes within one time step.*
 ## State Model
 
 A model owns its state: `model.state` is the evolving prognostic state, a
-`BESSIState`, `PDDState` or `ITMState` on the model's backend.
+`ChionState`, `PDDState` or `ITMState` on the model's backend.
 `initial_state(grid, params)` builds the initial state on the CPU, and a model
 built with `state = …` starts from a given one (e.g. a restart). The
 diagnostics and scratch arrays live in `model.cache`, and the fields of both
@@ -25,14 +25,14 @@ host copy and `set_state!(model, state)` copies a host state into the model.
 
 ```
 Simulation
-├── model :: BESSIModel
+├── model :: ChionModel
 │   ├── grid :: Grid                    # ncol, optional SpatialLayout (x, y, js, is, mask),
 │   │   └── layering :: Layering        #   Ntot, mass_max/split/min, near-surface thicknesses,
 │   │                                   #   ice substrate
-│   ├── state :: BESSIState             # layers (layer, column): mass, mass_w, density,
+│   ├── state :: ChionState             # layers (layer, column): mass, mass_w, density,
 │   │                                   #   temperature, ice_temperature; per column N, mass_base,
 │   │                                   #   smb_ice, runoff, …, Tsrf, albedo, *_sum SEB accumulators
-│   ├── cache :: BESSICache             # workspace (heat solve, boundary_enthalpy), thickness,
+│   ├── cache :: ChionCache             # workspace (heat solve, boundary_enthalpy), thickness,
 │   │                                   #   wet_mass, bulk_density, liquid_water, active columns
 │   ├── params :: Params                # constants and schemes (see Parameters)
 │   └── forcing :: AtmosphericForcing   # Forcing source, loaded year (host data, kernel fields)
@@ -41,7 +41,7 @@ Simulation
 └── io                                  # output recorders, spin-up done, wall time
 ```
 
-For `BESSIState`, each column stores one active-layer count `N[idx]` together
+For `ChionState`, each column stores one active-layer count `N[idx]` together
 with layer-wise arrays for:
 
 | Field | Meaning | Units |
@@ -136,7 +136,7 @@ surface; bare ice cools and must re-warm before melting, and melt and rain run
 off. Without a substrate (`Layering(ice_substrate_layers = 0)`), bare ice is held at the
 melting point and positive surface energy is converted directly into SMB loss.
 
-For BESSI, `smb_ice` is the cumulative mass transferred to the ice-sheet
+For `ChionModel`, `smb_ice` is the cumulative mass transferred to the ice-sheet
 reservoir through basal export and bare-ice surface mass changes. Monthly
 NetCDF `smb_ice` is the change in that cumulative field during the month.
 
@@ -174,11 +174,11 @@ advances one column by one forcing step and is the function inlined into the
 GPU kernel.
 
 ```@docs
-BESSIState
+ChionState
 PDDState
 ITMState
 initial_state
-BESSICache
+ChionCache
 BulkCache
 AtmosphericForcing
 update_diagnostics!

@@ -8,7 +8,7 @@ Chion is a fast, intermediate-complexity snowpack model for ice sheets and
 seasonal snow, written in Julia for CPUs and GPUs. It combines a multilayer
 snow and firn model with two bulk surface mass balance models:
 
-- **`BESSIModel`**, the multilayer model. It solves the coupled surface energy
+- **`ChionModel`**, the multilayer model. It solves the coupled surface energy
   balance, heat conduction, densification, percolation and refreezing in
   independent vertical columns. Its structure follows the BErgen Snow SImulator
   (BESSI; Born et al., 2019; Zolles and Born, 2021). It extends BESSI with a
@@ -67,7 +67,7 @@ forcing = SnowpackForcing(
     shortwave_down=[120.0, 160.0],
     latitude_deg=72.0,          # used by the diurnal substeps and the longwave
 )
-model = BESSIModel(Grid(1); forcing)
+model = ChionModel(Grid(1); forcing)
 sim = Simulation(model)
 run!(sim)
 model.temperature            # the final state: layer temperatures (K), …
@@ -82,7 +82,7 @@ using CUDA                                  # only for the GPU
 forcing = Forcing("/data/MAR/MARv3.14.3-10km-daily-ERA5-{year}.nc";
     surface_fluxes=:parameterized)          # Chion computes the energy balance
 grid = Grid(forcing; layering=Layering(Ntot=15))   # the forcing columns and their layers
-model = BESSIModel(grid; forcing,
+model = ChionModel(grid; forcing,
     params=Params(),                        # the Greenland calibration; ParamsAISv1() for Antarctica
     backend=CUDABackend())                  # CPU() by default
 

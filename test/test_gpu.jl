@@ -6,15 +6,15 @@ if Chion.cuda_available()
     @testset "GPU execution" begin
         gpu = CUDABackend()
 
-        @testset "BESSI transposed storage matches CPU" begin
+        @testset "ChionModel transposed storage matches CPU" begin
             ncol = 4
             forcing = SnowpackForcing(dt_days = [1.0, 1.0], ncol = ncol, air_temperature_c = [-8.0, -6.0],
                 snowfall_mm_day = [2.0, 1.0], rainfall_mm_day = 0.0, shortwave_down = [100.0, 120.0],
                 latitude_deg = fill(70.0, ncol))
             grid = Grid(ncol; layering = Layering(Ntot = 4))
             params = Params(albedo_scheme = AgingAlbedo())
-            cpu = BESSIModel(grid; forcing, params)
-            device = BESSIModel(grid; forcing, params, backend = gpu)
+            cpu = ChionModel(grid; forcing, params)
+            device = ChionModel(grid; forcing, params, backend = gpu)
             @test device.state.mass isa Chion.TransposedLayerMatrix
             @test size(device.state.mass.parent) == (ncol, 4)
             @test device.forcing.fields.q_lw_down isa Chion.ConstantForcingMatrix
@@ -37,14 +37,14 @@ if Chion.cuda_available()
             @test back.state.mass == host.mass && back.state.mass isa Matrix
         end
 
-        @testset "BESSI GPU handles a partial final workgroup and bare ice" begin
+        @testset "ChionModel GPU handles a partial final workgroup and bare ice" begin
             # The production GrIS mask does not generally contain an exact
             # multiple of the CUDA workgroup size (256) active columns.
             ncol = 257
             for (temperature, snowfall, shortwave) in ((-5.0, 1.0, 100.0), (2.0, 0.0, 250.0))
                 forcing = SnowpackForcing(dt_days = [1.0], ncol = ncol, air_temperature_c = temperature,
                     snowfall_mm_day = snowfall, rainfall_mm_day = 0.0, shortwave_down = shortwave, latitude_deg = 70.0)
-                model = BESSIModel(Grid(ncol; layering = Layering(Ntot = 4)); forcing,
+                model = ChionModel(Grid(ncol; layering = Layering(Ntot = 4)); forcing,
                     params = Params(albedo_scheme = AgingAlbedo()), backend = gpu)
                 sim = run!(Simulation(model; verbose = false))
                 @test finished(sim)
@@ -57,8 +57,8 @@ if Chion.cuda_available()
                 rainfall_mm_day = 0.0, shortwave_down = 50.0, latitude_deg = 70.0)
             params = Params(temperature_init = 250.0)
             boundary = BoundaryConditions(bottom = GeothermalFlux([0.2, 0.5, 1.0]))
-            cpu = BESSIModel(Grid(3); forcing, params, boundary)
-            device = BESSIModel(Grid(3); forcing, params, boundary, backend = gpu)
+            cpu = ChionModel(Grid(3); forcing, params, boundary)
+            device = ChionModel(Grid(3); forcing, params, boundary, backend = gpu)
             @test device.boundary.bottom.flux isa CuArray
             integrate!(cpu, 1:20); integrate!(device, 1:20)
             @test cpu_state(device).ice_temperature ≈ cpu.state.ice_temperature rtol = 1e-10

@@ -14,7 +14,7 @@ end
 
 # Snow at the start: the state after a spin-up of the same forcing.
 function _ad_model(; kwargs...)
-    model = BESSIModel(Grid(3; layering = Layering(Ntot = 8)); forcing = _ad_forcing(), kwargs...)
+    model = ChionModel(Grid(3; layering = Layering(Ntot = 8)); forcing = _ad_forcing(), kwargs...)
     integrate!(model, 1:12)
     return model
 end
@@ -72,7 +72,7 @@ using ForwardDiff
 function melt_and_runoff_total(value, name::Symbol)
     NF = typeof(value)
     params = Params(; NF, name => value)
-    model = BESSIModel(Grid(3; NF, layering = Layering(Ntot = 8)); forcing = _ad_forcing(), params)
+    model = ChionModel(Grid(3; NF, layering = Layering(Ntot = 8)); forcing = _ad_forcing(), params)
     integrate!(model, 1:12)
     integrate!(model, 1:12)
     return sum(model.state.melt) + sum(model.state.runoff)
@@ -91,7 +91,7 @@ end
 
 @testset "Simulation with outputs at NF = Dual" begin
     NF = typeof(ForwardDiff.Dual(0.81, 1.0))
-    model = BESSIModel(Grid(3; NF, layering = Layering(Ntot = 8)); forcing = _ad_forcing(),
+    model = ChionModel(Grid(3; NF, layering = Layering(Ntot = 8)); forcing = _ad_forcing(),
         params = Params(; NF, alpha_dry = ForwardDiff.Dual(0.81, 1.0)))
     dir = mktempdir()
     sim = Simulation(model; verbose = false, output = OutputConfig(; dir, outputs = [
@@ -108,7 +108,7 @@ end
     smooth(x) = begin
         NF = typeof(x)
         params = Params(; NF, alpha_ice = x, kinks = SmoothKinks())
-        model = BESSIModel(Grid(3; NF, layering = Layering(Ntot = 8)); forcing = _ad_forcing(), params)
+        model = ChionModel(Grid(3; NF, layering = Layering(Ntot = 8)); forcing = _ad_forcing(), params)
         integrate!(model, 1:12); integrate!(model, 1:12)
         sum(model.state.melt) + sum(model.state.runoff)
     end

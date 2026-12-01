@@ -20,7 +20,7 @@ function _ablating_column(; nday = 40, ice_substrate_layers = 5)
         surface_height = 1005.0,
         time_values = [DateTime(2001, 6, 1, 12) + Day(k - 1) for k in 1:nday],
     )
-    return BESSIModel(grid; forcing), forcing, shortwave
+    return ChionModel(grid; forcing), forcing, shortwave
 end
 
 const _SEB_SUMS = (:shortwave_down_sum, :shortwave_net_sum, :longwave_down_sum, :longwave_net_sum,

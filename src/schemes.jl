@@ -1,5 +1,5 @@
 #=
-Exchangeable schemes. Every choice of a `BESSIModel` is a concrete subtype of an abstract scheme
+Exchangeable schemes. Every choice of a `ChionModel` is a concrete subtype of an abstract scheme
 type and is passed as an instance to `Params`, e.g. `Params(albedo_scheme = SemixAlbedo())`. A
 scheme owns its coefficients (`AgingAlbedo(cold_timescale_days = 15)`); constants shared by several
 schemes are fields of `Params`. The column step dispatches on the scheme instances, so a new scheme
