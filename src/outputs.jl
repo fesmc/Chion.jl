@@ -32,7 +32,7 @@ struct OutputVariable
     long_name::String
 end
 
-const _BESSI_OUTPUT_VARIABLES = Dict{Symbol, OutputVariable}(v.name => v for v in (
+const _CHION_OUTPUT_VARIABLES = Dict{Symbol, OutputVariable}(v.name => v for v in (
     OutputVariable(:surface_smb, :flux, :mass, :column, "kg m-2", "Surface mass balance (precipitation − runoff + vapour exchange)"),
     OutputVariable(:smb_ice, :flux, :mass, :column, "kg m-2", "Net mass forcing to the ice sheet"),
     OutputVariable(:melt, :flux, :mass, :column, "kg m-2", "Melt"),
@@ -92,22 +92,22 @@ function _vector_model_variable(model, name::Symbol)
     return OutputVariable(name, class, quantity, :column, meta.units, meta.long_name)
 end
 
-output_variable(::BESSIModel, name::Symbol) = get(_BESSI_OUTPUT_VARIABLES, name) do
-    error("Unknown output variable `$name`. Available: $(join(sort(string.(collect(keys(_BESSI_OUTPUT_VARIABLES)))), ", ")) " *
+output_variable(::ChionModel, name::Symbol) = get(_CHION_OUTPUT_VARIABLES, name) do
+    error("Unknown output variable `$name`. Available: $(join(sort(string.(collect(keys(_CHION_OUTPUT_VARIABLES)))), ", ")) " *
           "or a group ($(join(string.(collect(keys(_OUTPUT_VARIABLE_GROUPS))), ", "))).")
 end
 # Forcing totals and the surface mass balance (precipitation − runoff) for every model; ITM's
 # instantaneous runoff, melt and refreezing are written as period totals of its cumulative fields.
 const _ANY_MODEL_FLUXES = (:precipitation, :snowfall, :rainfall, :surface_smb)
 function output_variable(model::AbstractSnowModel, name::Symbol)
-    name in _ANY_MODEL_FLUXES && return _BESSI_OUTPUT_VARIABLES[name]
-    model isa ITMModel && name in (:runoff, :melt, :refreezing) && return _BESSI_OUTPUT_VARIABLES[name]
-    model isa PDDModel && name == :runoff && return _BESSI_OUTPUT_VARIABLES[name]
+    name in _ANY_MODEL_FLUXES && return _CHION_OUTPUT_VARIABLES[name]
+    model isa ITMModel && name in (:runoff, :melt, :refreezing) && return _CHION_OUTPUT_VARIABLES[name]
+    model isa PDDModel && name == :runoff && return _CHION_OUTPUT_VARIABLES[name]
     return _vector_model_variable(model, name)
 end
 
 """All output variables of `model`, for documentation and error messages."""
-available_output_variables(::BESSIModel) = sort(collect(keys(_BESSI_OUTPUT_VARIABLES)))
+available_output_variables(::ChionModel) = sort(collect(keys(_CHION_OUTPUT_VARIABLES)))
 available_output_variables(model::AbstractSnowModel) = unique([_ANY_MODEL_FLUXES..., output_variables(model)...])
 
 function _expand_variables(spec)
@@ -328,7 +328,7 @@ const _COUNTER_OF = Dict(:smb_ice => :smb_ice, :melt => :melt, :runoff => :runof
 const _FORCING_FLUXES = (:surface_smb, :precipitation, :snowfall, :rainfall)
 
 """The cumulative state field behind the flux `name` of `model`."""
-_counter(::BESSIModel, name::Symbol) = get(_COUNTER_OF, name, name)
+_counter(::ChionModel, name::Symbol) = get(_COUNTER_OF, name, name)
 _counter(::ITMModel, name::Symbol) = name in (:runoff, :melt, :refreezing) ? Symbol(name, :_cum) : name
 _counter(::AbstractSnowModel, name::Symbol) = name
 
@@ -337,7 +337,7 @@ _vapor_counter(state) = hasproperty(state, :vapor_mass) ? state.vapor_mass : zer
 _runoff_counter_value(state) = hasproperty(state, :runoff_cum) ? state.runoff_cum : state.runoff
 const _DERIVED_COLUMN = (:swe, :snow_mass, :liquid_water, :thickness, :bulk_density, :firn_air_content, :snow_cover)
 
-"""Per-column derived diagnostics of a BESSI state, written into `out` (a NamedTuple of vectors)."""
+"""Per-column derived diagnostics of a `ChionState`, written into `out` (a NamedTuple of vectors)."""
 @kernel function _derived_column_kernel!(out, fields, rho_ice, threshold)
     idx = @index(Global)
     @inbounds begin
@@ -413,7 +413,7 @@ function OutputRecorder(spec::Output, model, state, domain_grid, forcing_area, n
     grid = spec.columns === nothing ? domain_grid : something(spec.grid, Grid(length(columns)))
     forcing_area = forcing_area === nothing || spec.columns === nothing ? forcing_area : forcing_area[columns]
     vars = [output_variable(model, v) for v in spec.variables]
-    model isa BESSIModel || any(v -> v.shape != :column, vars) && error("Only column variables for $(nameof(typeof(model))).")
+    model isa ChionModel || any(v -> v.shape != :column, vars) && error("Only column variables for $(nameof(typeof(model))).")
     if !_per_column(spec.aggregate)
         bad = filter(v -> v.shape != :column, vars)
         isempty(bad) || error("Layer and profile variables cannot be area-aggregated: $(join(string.(getfield.(bad, :name)), ", ")).")
@@ -436,7 +436,7 @@ function OutputRecorder(spec::Output, model, state, domain_grid, forcing_area, n
             rec.needs_host_state = true
         end
     end
-    model isa BESSIModel && _needs_derived(rec) && (rec.derived = _derived_buffers(state, ncols(state)))   # whole domain
+    model isa ChionModel && _needs_derived(rec) && (rec.derived = _derived_buffers(state, ncols(state)))   # whole domain
     rec.writer = _open_writer(spec, vars, grid, nc_meta, model, state, length(regions))
     return rec
 end
@@ -560,7 +560,7 @@ function _period_values(rec::OutputRecorder, state, host_state)
 end
 
 """Density in the depth bins (edges `depths`) or temperature at the depths `depths`, per column."""
-function _depth_profile(state::BESSIState, name::Symbol, depths::Vector{Float64}, model)
+function _depth_profile(state::ChionState, name::Symbol, depths::Vector{Float64}, model)
     N = Array(state.N)
     m, ρ, T, Ti = (_primal.(Array(x)) for x in (state.mass, state.density, state.temperature, state.ice_temperature))
     rho_ice = Float64(_primal(model.params.rho_i))

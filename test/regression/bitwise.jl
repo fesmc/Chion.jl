@@ -71,7 +71,7 @@ function semix_forcing()
 end
 
 # Each case: (params keywords, layering keywords, number type, forcing).
-const BESSI_CASES = [
+const CHION_CASES = [
     "default" => (() -> (;), (;), Float64, synthetic_forcing),
     "float32" => (() -> (;), (;), Float32, synthetic_forcing),
     "albedo_constant" => (() -> (; albedo_scheme = ConstantAlbedo()), (;), Float64, synthetic_forcing),
@@ -111,7 +111,7 @@ function state_arrays(model)
     update_diagnostics!(model)
     state = cpu_state(model)
     out = Dict{Symbol, Any}(name => Array(getfield(state, name)) for name in fieldnames(typeof(state)))
-    if model isa BESSIModel
+    if model isa ChionModel
         for name in (:thickness, :wet_mass, :bulk_density, :liquid_water)
             out[name] = Array(getproperty(model.cache, name))
         end
@@ -122,9 +122,9 @@ end
 # The whole synthetic forcing twice, year by year (the forcing of the baseline ran twice in one piece).
 twice(model) = repeat(forcing_years(model.forcing.source), 2)
 
-function run_bessi(params_kwargs, layering_kwargs, NF, forcing)
+function run_chion(params_kwargs, layering_kwargs, NF, forcing)
     grid = Grid(NCOL; NF, layering = Layering(; layering_kwargs...))
-    model = BESSIModel(grid; forcing, params = Params(; NF, params_kwargs...), backend = backend())
+    model = ChionModel(grid; forcing, params = Params(; NF, params_kwargs...), backend = backend())
     run!(Simulation(model; years = twice(model), verbose = false))
     return state_arrays(model)
 end
@@ -142,7 +142,7 @@ end
 # ---------------------------------------------------------------------------
 function run_gris(label, surface_fluxes, NF, outdir)
     forcing = Forcing(MAR; surface_fluxes, years = 1980:1981)
-    model = BESSIModel(forcing; NF, backend = backend())
+    model = ChionModel(forcing; NF, backend = backend())
     mkpath(outdir)
     outputs = [
         Output(joinpath(outdir, "$(label)_monthly.nc"); variables = :monthly, frequency = :monthly),
@@ -215,8 +215,8 @@ function main()
     results = Dict{String, Any}()
     t0 = time()
     if "synthetic" in PARTS
-        for (name, (kw, layering, NF, f)) in BESSI_CASES
-            results[name] = run_bessi(kw(), layering, NF, f())
+        for (name, (kw, layering, NF, f)) in CHION_CASES
+            results[name] = run_chion(kw(), layering, NF, f())
             @printf("ran %-26s %6.1f s\n", name, time() - t0); flush(stdout)
         end
         for (name, (M, params, NF)) in BULK_CASES

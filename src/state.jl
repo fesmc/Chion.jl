@@ -37,7 +37,7 @@ Adapt.parent_type(::Type{TransposedLayerMatrix{T, M}}) where {T, M} = M
 """
 $(TYPEDEF)
 
-Prognostic state of a [`BESSIModel`](@ref): the snow and firn layers `(layer, column)` (on a GPU
+Prognostic state of a [`ChionModel`](@ref): the snow and firn layers `(layer, column)` (on a GPU
 stored `(column, layer)` for coalesced access, see `TransposedLayerMatrix`), the ice-substrate
 temperatures, and per column the number of active layers, the cumulative mass fluxes (kg m⁻²),
 the time-integrated surface energy balance (W m⁻² day, positive into the surface) and the surface
@@ -46,7 +46,7 @@ properties.
 # Fields
 $(TYPEDFIELDS)
 """
-struct BESSIState{NI <: AbstractVector{<:Integer}, MT <: AbstractMatrix, VT <: AbstractVector}
+struct ChionState{NI <: AbstractVector{<:Integer}, MT <: AbstractMatrix, VT <: AbstractVector}
     "number of active snow and firn layers"
     N::NI
     "solid mass of the layers (kg m⁻²)"
@@ -98,9 +98,9 @@ struct BESSIState{NI <: AbstractVector{<:Integer}, MT <: AbstractMatrix, VT <: A
 end
 
 # Layer-first matrices, transposed on a device.
-const _BESSI_LAYER_FIELD_NAMES = (:mass, :mass_w, :density, :temperature, :ice_temperature)
+const _CHION_LAYER_FIELD_NAMES = (:mass, :mass_w, :density, :temperature, :ice_temperature)
 # Surface energy balance accumulators, in the order of the state fields.
-const _BESSI_SEB_SUM_NAMES = (
+const _CHION_SEB_SUM_NAMES = (
     :shortwave_down_sum,
     :shortwave_net_sum,
     :longwave_down_sum,
@@ -108,13 +108,13 @@ const _BESSI_SEB_SUM_NAMES = (
     :sensible_heat_flux_sum,
     :rain_heat_flux_sum,
 )
-const _BESSI_ARRAY_FIELD_NAMES = fieldnames(BESSIState)
+const _CHION_ARRAY_FIELD_NAMES = fieldnames(ChionState)
 
 """The arrays of a state as a NamedTuple, the form the kernels receive."""
 @inline get_fields(state) = _fields(state)
 
-ncols(state::BESSIState) = length(state.N)
-number_type(state::BESSIState) = eltype(state.mass)
+ncols(state::ChionState) = length(state.N)
+number_type(state::ChionState) = eltype(state.mass)
 
 @inline function _zero_seb_sums!(fields, idx)
     @inbounds begin
@@ -130,7 +130,7 @@ end
 
 """Reset the columns `indices` (all with `1:ncol`) to the initial state: no snow layers, the
 initial density and temperature in the empty layers and the substrate, zero counters."""
-@kernel function _initialize_bessi_columns_kernel!(
+@kernel function _initialize_chion_columns_kernel!(
     fields,
     indices,
     density_init,
@@ -170,8 +170,8 @@ end
 @inline _state_init_workgroupsize(::KernelAbstractions.CPU) = 1024
 @inline _state_init_workgroupsize(::KernelAbstractions.Backend) = 256
 
-function _initialize_columns!(state::BESSIState, params::Params, indices)
-    launch!(_initialize_bessi_columns_kernel!, state.mass, length(indices),
+function _initialize_columns!(state::ChionState, params::Params, indices)
+    launch!(_initialize_chion_columns_kernel!, state.mass, length(indices),
         get_fields(state),
         indices,
         params.density_init,
@@ -184,7 +184,7 @@ function _initialize_columns!(state::BESSIState, params::Params, indices)
 end
 
 """
-    initial_state(grid, params) -> BESSIState | PDDState | ITMState
+    initial_state(grid, params) -> ChionState | PDDState | ITMState
 
 Initial state of the columns of `grid` on the CPU: no snow, the initial density and temperature
 of `params` (a [`Params`](@ref)), or the initial bulk state for `PDDParams` and `ITMParams`.
@@ -195,11 +195,11 @@ function initial_state(grid::Grid, params::Params)
     nlayer = grid.layering.Ntot
     layer() = Matrix{NF}(undef, nlayer, ncol)
     column() = Vector{NF}(undef, ncol)
-    state = BESSIState(
+    state = ChionState(
         Vector{Int}(undef, ncol),
         layer(), layer(), layer(), layer(),
         Matrix{NF}(undef, grid.layering.ice_substrate_layers, ncol),
-        ntuple(_ -> column(), fieldcount(BESSIState) - 6)...,
+        ntuple(_ -> column(), fieldcount(ChionState) - 6)...,
     )
     return _initialize_columns!(state, params, 1:ncol)
 end
@@ -224,12 +224,12 @@ _vector_to_backend(vector, backend) = _to_device(backend, Array(vector))
 A copy of `state` with every array on the KernelAbstractions `backend` (`CPU()`, or e.g.
 `CUDABackend()` after `using CUDA`).
 """
-function to_backend(state::BESSIState, backend)
-    arrays = map(fieldnames(BESSIState)) do name
+function to_backend(state::ChionState, backend)
+    arrays = map(fieldnames(ChionState)) do name
         value = getfield(state, name)
-        name in _BESSI_LAYER_FIELD_NAMES ? _layer_to_backend(value, backend) : _vector_to_backend(value, backend)
+        name in _CHION_LAYER_FIELD_NAMES ? _layer_to_backend(value, backend) : _vector_to_backend(value, backend)
     end
-    return BESSIState(arrays...)
+    return ChionState(arrays...)
 end
 
 """
@@ -315,6 +315,6 @@ ncols(state::Union{PDDState, ITMState}) = length(state.runoff)
 number_type(state::Union{PDDState, ITMState}) = eltype(state.runoff)
 to_backend(state::Union{PDDState, ITMState}, backend) = _mapfields(v -> _vector_to_backend(v, backend), state)
 
-Adapt.@adapt_structure BESSIState
+Adapt.@adapt_structure ChionState
 Adapt.@adapt_structure PDDState
 Adapt.@adapt_structure ITMState

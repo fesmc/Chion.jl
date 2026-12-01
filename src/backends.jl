@@ -37,8 +37,8 @@ _cuda_ka_backend(::Any) = error("`backend = :gpu` requires CUDA.jl: run `using C
 """
     ReactantBackend()
 
-Run a [`BESSIModel`](@ref) through Reactant.jl (XLA) on the device Reactant targets:
-`to_backend(model, ReactantBackend())` or `BESSIModel(grid; forcing, backend = ReactantBackend())`.
+Run a [`ChionModel`](@ref) through Reactant.jl (XLA) on the device Reactant targets:
+`to_backend(model, ReactantBackend())` or `ChionModel(grid; forcing, backend = ReactantBackend())`.
 Needs `using Reactant, CUDA` (the `ChionReactantExt` extension; CUDA.jl also on the CPU, since the
 kernels are compiled through it). The column step is compiled once per `integrate!` call or forcing
 year and stepped from the host; results agree with the other backends to roundoff. Not supported:

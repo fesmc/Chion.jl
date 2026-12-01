@@ -148,12 +148,12 @@ end
 """
 $(TYPEDEF)
 
-Diagnostic and scratch arrays of a [`BESSIModel`](@ref) and the columns that are stepped.
+Diagnostic and scratch arrays of a [`ChionModel`](@ref) and the columns that are stepped.
 
 # Fields
 $(TYPEDFIELDS)
 """
-mutable struct BESSICache{W <: ColumnarStepWorkspace, V <: AbstractVector, A <: AbstractVector{Int}}
+mutable struct ChionCache{W <: ColumnarStepWorkspace, V <: AbstractVector, A <: AbstractVector{Int}}
     "scratch of the column step (heat solve) and the cumulative `boundary_enthalpy` (J m⁻²)"
     workspace::W
     "snow and firn depth (m), from [`update_diagnostics!`](@ref)"
@@ -170,10 +170,10 @@ mutable struct BESSICache{W <: ColumnarStepWorkspace, V <: AbstractVector, A <: 
     active_indices::A
 end
 
-function BESSICache(state::BESSIState, layering::Layering)
+function ChionCache(state::ChionState, layering::Layering)
     zeros_like() = fill!(similar(state.runoff), zero(eltype(state.runoff)))
     ncol = ncols(state)
-    return BESSICache(ColumnarStepWorkspace(state, layering), zeros_like(), zeros_like(), zeros_like(),
+    return ChionCache(ColumnarStepWorkspace(state, layering), zeros_like(), zeros_like(), zeros_like(),
         zeros_like(), fill(true, ncol), _active_indices(state.runoff, 1:ncol))
 end
 
@@ -194,7 +194,7 @@ end
 
 BulkCache(state) = BulkCache(fill(true, ncols(state)), _active_indices(state.runoff, 1:ncols(state)))
 
-_cache(state::BESSIState, grid::Grid) = BESSICache(state, grid.layering)
+_cache(state::ChionState, grid::Grid) = ChionCache(state, grid.layering)
 _cache(state, grid::Grid) = BulkCache(state)
 
 # Column indices on the backend of `reference`.
@@ -226,15 +226,15 @@ end
 """
 $(TYPEDEF)
 
-The layered BESSI snowpack and firn model: a [`Grid`](@ref), the [`BESSIState`](@ref), the
-[`BESSICache`](@ref), the [`Params`](@ref) and the [`AtmosphericForcing`](@ref). Wrap it in a
+The layered snowpack and firn model (after BESSI): a [`Grid`](@ref), the [`ChionState`](@ref), the
+[`ChionCache`](@ref), the [`Params`](@ref) and the [`AtmosphericForcing`](@ref). Wrap it in a
 [`Simulation`](@ref) to run it.
 
-    BESSIModel(grid; forcing, params = Params(), boundary = BoundaryConditions(), backend = CPU(), state = nothing)
+    ChionModel(grid; forcing, params = Params(), boundary = BoundaryConditions(), backend = CPU(), state = nothing)
 
 `forcing` is a [`Forcing`](@ref) or an in-memory [`SnowpackForcing`](@ref); its first year is
 loaded. `backend` is a KernelAbstractions backend (`CPU()`, `CUDABackend()`) or its name
-(`:threads`, `:gpu`). `state` (a host `BESSIState`, e.g. a restart) replaces the initial state of `params`.
+(`:threads`, `:gpu`). `state` (a host `ChionState`, e.g. a restart) replaces the initial state of `params`.
 Fields resolve through the model: `model.mass` (state), `model.thickness` (cache), `model.alpha_dry`
 (params), `model.ncol`, `model.Ntot` (grid), `model.year` (loaded forcing year).
 
@@ -244,7 +244,7 @@ julia> grid = Grid(2);
 julia> forcing = SnowpackForcing(dt_days = ones(3), ncol = 2, air_temperature_c = -5.0, snowfall_mm_day = 2.0,
            rainfall_mm_day = 0.0, shortwave_down = 100.0, latitude_deg = 70.0);
 
-julia> model = BESSIModel(grid; forcing, params = Params(albedo_scheme = ConstantAlbedo()));
+julia> model = ChionModel(grid; forcing, params = Params(albedo_scheme = ConstantAlbedo()));
 
 julia> model.albedo_scheme, size(model.mass)
 (ConstantAlbedo(), (15, 2))
@@ -253,7 +253,7 @@ julia> model.albedo_scheme, size(model.mass)
 # Fields
 $(TYPEDFIELDS)
 """
-mutable struct BESSIModel{G <: Grid, S <: BESSIState, C <: BESSICache, P <: Params, B <: BoundaryConditions,
+mutable struct ChionModel{G <: Grid, S <: ChionState, C <: ChionCache, P <: Params, B <: BoundaryConditions,
         F <: AtmosphericForcing} <: AbstractSnowModel
     "columns, layout and layering"
     grid::G
@@ -268,14 +268,14 @@ mutable struct BESSIModel{G <: Grid, S <: BESSIState, C <: BESSICache, P <: Para
     "the forcing source and the loaded year"
     forcing::F
 
-    function BESSIModel{G, S, C, P, B, F}(grid, state, cache, params, boundary, forcing) where {G, S, C, P, B, F}
+    function ChionModel{G, S, C, P, B, F}(grid, state, cache, params, boundary, forcing) where {G, S, C, P, B, F}
         _check_property_collisions(grid, state, cache, params, forcing)
         return new{G, S, C, P, B, F}(grid, state, cache, params, boundary, forcing)
     end
 end
 
-BESSIModel(grid::G, state::S, cache::C, params::P, boundary::B, forcing::F) where {G, S, C, P, B, F} =
-    BESSIModel{G, S, C, P, B, F}(grid, state, cache, params, boundary, forcing)
+ChionModel(grid::G, state::S, cache::C, params::P, boundary::B, forcing::F) where {G, S, C, P, B, F} =
+    ChionModel{G, S, C, P, B, F}(grid, state, cache, params, boundary, forcing)
 
 """
 $(TYPEDEF)
@@ -343,9 +343,9 @@ for M in (:PDDModel, :ITMModel)
         $M{G, S, C, P, F}(grid, state, cache, params, forcing)
 end
 
-const _DEFAULT_PARAMS = (BESSIModel = Params, PDDModel = PDDParams, ITMModel = ITMParams)
+const _DEFAULT_PARAMS = (ChionModel = Params, PDDModel = PDDParams, ITMModel = ITMParams)
 
-for M in (:BESSIModel, :PDDModel, :ITMModel)
+for M in (:ChionModel, :PDDModel, :ITMModel)
     @eval function $M(grid::Grid; forcing, params = $(_DEFAULT_PARAMS[M])(; NF = number_type(grid)),
             backend = KernelAbstractions.CPU(), state = nothing, year::Union{Nothing, Integer} = nothing,
             kwargs...)
@@ -369,13 +369,13 @@ function _build_model(M, grid::Grid, source::Forcing, params, backend_choice, st
     return _assemble(M, grid, device_state, _cache(device_state, grid), params, forcing; backend, kwargs...)
 end
 
-# The model from its parts; only BESSI has boundary conditions (in the model's number type).
-function _assemble(::Type{BESSIModel}, grid, state, cache, params, forcing; backend,
+# The model from its parts; only `ChionModel` has boundary conditions (in the model's number type).
+function _assemble(::Type{ChionModel}, grid, state, cache, params, forcing; backend,
         boundary::BoundaryConditions = BoundaryConditions())
     validate(boundary)
     _check_boundary_columns(boundary, ncols(grid))
     boundary = _boundary_on(_promote_param(boundary, number_type(params)), backend)
-    return BESSIModel(grid, state, cache, params, boundary, forcing)
+    return ChionModel(grid, state, cache, params, boundary, forcing)
 end
 _assemble(M, grid, state, cache, params, forcing; backend) = M(grid, state, cache, params, forcing)
 
@@ -385,7 +385,7 @@ function _replace(model::M; kwargs...) where {M <: AbstractSnowModel}
     return Base.typename(M).wrapper(values...)
 end
 
-function _check_state(state::BESSIState, grid::Grid, params::Params)
+function _check_state(state::ChionState, grid::Grid, params::Params)
     ncols(state) == ncols(grid) || throw(ArgumentError("The state has $(ncols(state)) columns, the grid $(ncols(grid))."))
     size(state.mass, 1) == grid.layering.Ntot && size(state.ice_temperature, 1) == grid.layering.ice_substrate_layers ||
         throw(ArgumentError("The state does not have the layers of the grid's layering."))
@@ -403,14 +403,14 @@ function _check_vector_state(state, grid, params)
 end
 
 """
-    BESSIModel(forcing::Forcing; NF = Float64, layering = Layering(), kwargs...)
+    ChionModel(forcing::Forcing; NF = Float64, layering = Layering(), kwargs...)
 
-The model on the columns of `forcing`: `BESSIModel(Grid(forcing; NF, layering); forcing, kwargs...)`
+The model on the columns of `forcing`: `ChionModel(Grid(forcing; NF, layering); forcing, kwargs...)`
 with `params = Params(; NF)` unless given. Likewise `PDDModel(forcing)` and `ITMModel(forcing)`.
 """
-function BESSIModel(forcing::Forcing; NF::Type{<:Real} = Float64, layering::Layering = Layering(),
+function ChionModel(forcing::Forcing; NF::Type{<:Real} = Float64, layering::Layering = Layering(),
         params = Params(; NF), kwargs...)
-    return BESSIModel(Grid(forcing; NF = number_type(params), layering); forcing, params, kwargs...)
+    return ChionModel(Grid(forcing; NF = number_type(params), layering); forcing, params, kwargs...)
 end
 PDDModel(forcing::Forcing; NF::Type{<:Real} = Float64, params = PDDParams(; NF), kwargs...) =
     PDDModel(Grid(forcing; NF = number_type(params)); forcing, params, kwargs...)
@@ -475,7 +475,7 @@ parameters and the forcing source are shared.
 
 ```julia
 using CUDA
-model = to_backend(BESSIModel(grid; forcing), CUDABackend())
+model = to_backend(ChionModel(grid; forcing), CUDABackend())
 ```
 """
 to_backend(model::AbstractSnowModel, backend::Symbol) = to_backend(model, _ka_backend_from(backend))
@@ -493,7 +493,7 @@ function to_backend(model::M, backend) where {M <: AbstractSnowModel}
 end
 
 _copy_cache!(dest::BulkCache, src::BulkCache) = dest
-function _copy_cache!(dest::BESSICache, src::BESSICache)
+function _copy_cache!(dest::ChionCache, src::ChionCache)
     copyto!(dest.workspace.boundary_enthalpy, Array(src.workspace.boundary_enthalpy))
     for name in (:thickness, :wet_mass, :bulk_density, :liquid_water)
         copyto!(getfield(dest, name), Array(getfield(src, name)))
@@ -502,7 +502,7 @@ function _copy_cache!(dest::BESSICache, src::BESSICache)
 end
 
 """
-    cpu_state(model) -> BESSIState | PDDState | ITMState
+    cpu_state(model) -> ChionState | PDDState | ITMState
 
 A copy of the model's state on the CPU (layers `(layer, column)`), e.g. to inspect or save the
 state of a GPU run.
@@ -564,8 +564,8 @@ function set_active_mask!(model::AbstractSnowModel, mask; reset_newly_inactive::
     return model
 end
 
-_reset_columns!(model::BESSIModel, indices) = _reset_columns!(_execution(model.state.runoff), model, indices)
-_reset_columns!(::NativeExecution, model::BESSIModel, indices) = _initialize_columns!(model.state, model.params, indices)
+_reset_columns!(model::ChionModel, indices) = _reset_columns!(_execution(model.state.runoff), model, indices)
+_reset_columns!(::NativeExecution, model::ChionModel, indices) = _initialize_columns!(model.state, model.params, indices)
 
 @kernel function _reset_pdd_columns_kernel!(fields, indices)
     item = @index(Global)
@@ -618,9 +618,9 @@ forcing_steps(model::AbstractSnowModel) = length(model.forcing.data.time_values)
 
 Advance the active columns over the steps `time_start:time_stop` of the loaded forcing year.
 """
-_step!(model::BESSIModel, time_start::Int, time_stop::Int) =
+_step!(model::ChionModel, time_start::Int, time_stop::Int) =
     _step!(_execution(model.state.runoff), model, time_start, time_stop)
-_step!(::NativeExecution, model::BESSIModel, time_start::Int, time_stop::Int) =
+_step!(::NativeExecution, model::ChionModel, time_start::Int, time_stop::Int) =
     _step_columns!(model, time_start, time_stop)
 
 function _step!(model::PDDModel, time_start::Int, time_stop::Int)
@@ -656,14 +656,14 @@ end
 # ---------------------------------------------------------------------------
 
 """
-    update_diagnostics!(model::BESSIModel)
+    update_diagnostics!(model::ChionModel)
 
 Recompute the column diagnostics `thickness`, `wet_mass`, `bulk_density` and `liquid_water` of the
 cache from the layers. [`run!`](@ref) calls it at the end of every run.
 """
-update_diagnostics!(model::BESSIModel) = _update_diagnostics!(_execution(model.state.runoff), model)
+update_diagnostics!(model::ChionModel) = _update_diagnostics!(_execution(model.state.runoff), model)
 
-function _update_diagnostics!(::NativeExecution, model::BESSIModel)
+function _update_diagnostics!(::NativeExecution, model::ChionModel)
     cache = model.cache
     launch!(_summarize_column_kernel!, model.state.runoff, ncols(model),
         (thickness = cache.thickness, wet_mass = cache.wet_mass, bulk_density = cache.bulk_density,
@@ -679,7 +679,7 @@ update_diagnostics!(model::AbstractSnowModel) = model
 function Base.show(io::IO, ::MIME"text/plain", model::AbstractSnowModel)
     println(io, nameof(typeof(model)), "{", number_type(model), "} on ", nameof(typeof(_backend(model))))
     println(io, "  grid:    ", ncols(model), " columns", has_spatial_coords(model.grid) ? " (x–y layout)" : "",
-        model isa BESSIModel ? ", up to $(model.grid.layering.Ntot) layers" : "")
+        model isa ChionModel ? ", up to $(model.grid.layering.Ntot) layers" : "")
     println(io, "  forcing: ", model.forcing.source.description, ", year ", model.forcing.year, " loaded")
     active = count(model.cache.active)
     active < ncols(model) && println(io, "  active:  ", active, " of ", ncols(model), " columns")

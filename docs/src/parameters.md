@@ -4,7 +4,7 @@ CurrentModule = Chion
 
 # Parameters
 
-All physical constants and scheme choices of a `BESSIModel` are fields of one
+All physical constants and scheme choices of a `ChionModel` are fields of one
 immutable struct, [`Params`](@ref); the bulk models take [`PDDParams`](@ref)
 and [`ITMParams`](@ref). The vertical discretisation of the columns is not a
 parameter but part of the grid, [`Layering`](@ref) (see
@@ -24,7 +24,7 @@ params = Params(;
         temperature_cycle = NoDiurnalTemperatureCycle()),
     alpha_dry = 0.84,                                       # shared constant
 )
-model = BESSIModel(grid; forcing, params)
+model = ChionModel(grid; forcing, params)
 model.alpha_dry, model.albedo_scheme                        # forwarded to model.params
 ```
 

@@ -24,7 +24,7 @@ _layering8() = Layering(Ntot = 8)
     snowpack_forcing, grid = _experiment_forcing()
     forcing = Forcing(snowpack_forcing; grid, area = [1.0, 2.0, 3.0, 4.0])
     @test forcing_years(forcing) == [2001, 2002]
-    model = BESSIModel(forcing; layering = _layering8())
+    model = ChionModel(forcing; layering = _layering8())
     dir = mktempdir()
     out(name; kw...) = Output(joinpath(dir, name); kw...)
     sim = Simulation(model; spinup = CycledSpinup(2001:2001; cycles = 1), verbose = false, output = [
@@ -71,7 +71,7 @@ _layering8() = Layering(Ntot = 8)
     close(ds)
 
     # The final state equals a run without any output.
-    plain = BESSIModel(forcing; layering = _layering8())
+    plain = ChionModel(forcing; layering = _layering8())
     run!(Simulation(plain; spinup = CycledSpinup(2001:2001; cycles = 1), verbose = false))
     @test plain.state.mass == model.state.mass
     @test plain.state.runoff == model.state.runoff
@@ -82,10 +82,10 @@ end
 @testset "run! resumes; time_step! and integrate! step the same" begin
     snowpack_forcing, grid = _experiment_forcing()
     forcing = Forcing(snowpack_forcing; grid)
-    whole = BESSIModel(forcing; layering = _layering8())
+    whole = ChionModel(forcing; layering = _layering8())
     run!(Simulation(whole; verbose = false))
 
-    parts = BESSIModel(forcing; layering = _layering8())
+    parts = ChionModel(forcing; layering = _layering8())
     sim = Simulation(parts; verbose = false)
     run!(sim; years = 1)
     @test !finished(sim) && sim.clock.year_index == 2 && sim.clock.step == 1
@@ -94,7 +94,7 @@ end
     @test finished(sim)
     @test parts.state.mass == whole.state.mass && parts.state.Tsrf == whole.state.Tsrf
 
-    steps = BESSIModel(forcing; layering = _layering8())
+    steps = ChionModel(forcing; layering = _layering8())
     sim = Simulation(steps; verbose = false)
     while !finished(sim)
         time_step!(sim)
@@ -103,7 +103,7 @@ end
     @test steps.state.mass == whole.state.mass && steps.state.runoff == whole.state.runoff
 
     # integrate! steps the loaded year without a simulation.
-    direct = BESSIModel(forcing; layering = _layering8())
+    direct = ChionModel(forcing; layering = _layering8())
     integrate!(direct, 1:365)
     update_forcing!(direct, 2002)
     integrate!(direct, 1:365)
@@ -114,12 +114,12 @@ end
 @testset "Simulation and model construction" begin
     snowpack_forcing, grid = _experiment_forcing(2001:2001)
     forcing = Forcing(snowpack_forcing; grid)
-    model = BESSIModel(forcing)
+    model = ChionModel(forcing)
     @test_throws ArgumentError Simulation(model; years = [2001, 2003])           # no forcing for 2003
     @test_throws ArgumentError Simulation(model; spinup = CycledSpinup([1999]))
     @test_throws ArgumentError Simulation(model; output = [Output("a.nc"), Output("a.nc")])
-    @test_throws ArgumentError BESSIModel(Grid(3); forcing)                     # column count
-    @test_throws ArgumentError BESSIModel(Grid(4; NF = Float32); forcing, params = Params())   # number type
+    @test_throws ArgumentError ChionModel(Grid(3); forcing)                     # column count
+    @test_throws ArgumentError ChionModel(Grid(4; NF = Float32); forcing, params = Params())   # number type
     @test_throws ArgumentError Params(no_such_field = 1.0)
     @test_throws ArgumentError Params(albedo_scheme = AgingAlbedo(), alpha_wet = 0.9, alpha_dry = 0.8)
     # Flat forwarding: state, cache, params, grid.
@@ -134,7 +134,7 @@ end
     @test copied.state.mass == model.state.mass && copied.state.mass !== model.state.mass
     # A restart: the state of one model continues in another.
     run!(Simulation(model; verbose = false))
-    continued = BESSIModel(forcing; state = cpu_state(model))
+    continued = ChionModel(forcing; state = cpu_state(model))
     @test continued.state.mass == model.state.mass
 end
 
@@ -143,7 +143,7 @@ end
     forcing = Forcing(snowpack_forcing; grid, area = fill(10.0, 4))
     params = Params(albedo_scheme = AgingAlbedo(cold_timescale_days = 12), alpha_dry = 0.83)
     dir = joinpath(mktempdir(), "run")
-    model = BESSIModel(forcing; layering = _layering8(), params)
+    model = ChionModel(forcing; layering = _layering8(), params)
     sim = Simulation(model; name = "dirtest", verbose = false, output = OutputConfig(; dir, restart_every = 1,
         outputs = [Output("budget.csv"; variables = :budget, frequency = :yearly, aggregate = :area_sum)]))
     @test sim.output.outputs[1].path == joinpath(dir, "budget.csv")
@@ -156,11 +156,11 @@ end
     meta = Chion.TOML.parsefile(joinpath(dir, "chion_run.toml"))
     @test meta["name"] == "dirtest" && meta["years"] == [2001, 2002] && meta["columns"] == 4
     M, back = Chion._config_params(meta["model"])
-    @test M === BESSIModel && back == params
+    @test M === ChionModel && back == params
     @test Chion._config_layering(meta["grid"]) == model.grid.layering
 
     # A restart after the first year continues to the state of the whole run.
-    continued = BESSIModel(forcing; layering = _layering8(), params)
+    continued = ChionModel(forcing; layering = _layering8(), params)
     sim2 = Simulation(continued; years = [2002], restart = joinpath(dir, "restart_2001.jld2"), verbose = false)
     @test sim2.io.spun_up
     run!(sim2)
@@ -171,19 +171,19 @@ end
         @test ds.group["state"]["mass"][:, :] == Chion.JLD2.load(joinpath(dir, "restart_2001.jld2"), "state/mass")
     end
     Chion.JLD2.jldopen(joinpath(dir, "restart_2001.jld2")) do file
-        @test file["model"] == "BESSIModel" && file["next_year"] == 2002 && file["last_year"] == 2001
+        @test file["model"] == "ChionModel" && file["next_year"] == 2002 && file["last_year"] == 2001
         @test file["columns"] == 4 && file["number_type"] == "Float64"
     end
     @test !haskey(Chion.JLD2.load(joinpath(dir, "restart_2002.jld2")), "next_year")
     # A file that is not a restart.
-    @test_throws ArgumentError Simulation(BESSIModel(forcing; layering = _layering8(), params);
+    @test_throws ArgumentError Simulation(ChionModel(forcing; layering = _layering8(), params);
         restart = joinpath(dir, "budget.csv"))
 end
 
 @testset "Forcing edited in place and backend names" begin
     snowpack_forcing, grid = _experiment_forcing(2001:2001)
-    edited = BESSIModel(Forcing(snowpack_forcing; grid); backend = :threads)
-    replaced = BESSIModel(Forcing(deepcopy(snowpack_forcing); grid))
+    edited = ChionModel(Forcing(snowpack_forcing; grid); backend = :threads)
+    replaced = ChionModel(Forcing(deepcopy(snowpack_forcing); grid))
     data = edited.forcing.data
     data.air_temperature .+= 1.5                           # e.g. a coupled model's warming
     sync_forcing!(edited)
@@ -191,19 +191,19 @@ end
     set_input!(replaced, :air_temperature, replaced.forcing.data.air_temperature .+ 1.5)
     integrate!(edited, 1:365); integrate!(replaced, 1:365)
     @test edited.state.mass == replaced.state.mass
-    @test_throws ArgumentError BESSIModel(Grid(4); forcing = snowpack_forcing, backend = :tpu)
+    @test_throws ArgumentError ChionModel(Grid(4); forcing = snowpack_forcing, backend = :tpu)
 end
 
 @testset "DebugConfig catches non-finite states" begin
     snowpack_forcing, grid = _experiment_forcing(2001:2001)
     forcing = Forcing(snowpack_forcing; grid)
-    sim = Simulation(BESSIModel(forcing); verbose = false, debug = DebugConfig(check_nans = true))
+    sim = Simulation(ChionModel(forcing); verbose = false, debug = DebugConfig(check_nans = true))
     time_step!(sim)                                     # finite: no error
     sim.model.state.Tsrf[3] = NaN
     err = try time_step!(sim); nothing; catch e; e; end
     @test err isa ErrorException && occursin("Non-finite", err.msg) && occursin("in column 3 at 2001-01-02", err.msg)
     # Inactive columns are not checked; checks off by default.
-    model = BESSIModel(forcing)
+    model = ChionModel(forcing)
     set_active_mask!(model, [true, true, false, true])
     model.state.Tsrf[3] = NaN
     time_step!(Simulation(model; verbose = false, debug = DebugConfig(check_nans = true)))
@@ -221,10 +221,10 @@ end
         latitude_deg = f2.latitude_deg, wind_speed = fill(4.0, 4, length(f2.dt_days)))
     @test typeof(f2.fields.wind_speed) != typeof(w2.fields.wind_speed)
     source = Forcing(y -> y == 2001 ? f1 : w2, 2001:2002; grid)
-    sim = Simulation(BESSIModel(source); verbose = false)
+    sim = Simulation(ChionModel(source); verbose = false)
     run!(sim)
     @test finished(sim) && sim.model.year == 2002
-    reference = BESSIModel(Forcing(y -> y == 2001 ? f1 : f2, 2001:2002; grid))
+    reference = ChionModel(Forcing(y -> y == 2001 ? f1 : f2, 2001:2002; grid))
     run!(Simulation(reference; verbose = false))
     @test sim.model.state.mass == reference.state.mass       # the same values, stored differently
 end
@@ -232,7 +232,7 @@ end
 @testset "Active columns" begin
     snowpack_forcing, grid = _experiment_forcing(2001:2001)
     forcing = Forcing(snowpack_forcing; grid)
-    model = BESSIModel(forcing; layering = _layering8())
+    model = ChionModel(forcing; layering = _layering8())
     sim = Simulation(model; verbose = false)
     set_active_mask!(sim, [true, false, true, true])
     run!(sim)
@@ -250,11 +250,11 @@ end
     snowpack_forcing, grid = _experiment_forcing(2001:2002)
     forcing = Forcing(snowpack_forcing; grid)
     climatology = Forcing(slice_forcing(snowpack_forcing, 1:365); grid)
-    model = BESSIModel(forcing; layering = _layering8())
+    model = ChionModel(forcing; layering = _layering8())
     sim = Simulation(model; spinup = ClimatologySpinup(climatology; years = 2), verbose = false)
     coupling = yearly_step!(sim)
     @test coupling.year == 2001
-    reference = BESSIModel(forcing; layering = _layering8())
+    reference = ChionModel(forcing; layering = _layering8())
     integrate!(reference, 1:365)                    # spin-up: the climatology (= 2001) twice
     integrate!(reference, 1:365)
     smb_before = copy(reference.state.smb_ice)
@@ -319,7 +319,7 @@ end
     # The Antarctic setup and the bulk models by name.
     cfg = Dict{String, Any}("setup" => "AISv1", "number_type" => "Float32")
     M, params = Chion._config_params(cfg)
-    @test M === BESSIModel && params == ParamsAISv1(NF = Float32)
+    @test M === ChionModel && params == ParamsAISv1(NF = Float32)
     M, params = Chion._config_params(Dict{String, Any}("type" => "pdd", "method" => "pism", "ddf_snow" => 4))
     @test M === PDDModel && params.method === PISMPDD() && params.ddf_snow === 4.0
 end
@@ -353,7 +353,7 @@ end
     @test count(t -> month(t) == 2 && day(t) == 28, g.time_values) == 2   # 29 February → 28 February
     @test g.day_of_year == f.day_of_year && g.dt_days == f.dt_days
     function run(forcing)
-        model = BESSIModel(Grid(grid; layering = _layering8()); forcing = Forcing(forcing; grid))
+        model = ChionModel(Grid(grid; layering = _layering8()); forcing = Forcing(forcing; grid))
         run!(Simulation(model; verbose = false))
         return model.state
     end
@@ -397,7 +397,7 @@ end
 @testset "configuration overrides" begin
     @test Chion._set_value("0.84") == 0.84 && Chion._set_value("prescribed") == "prescribed"
     @test Chion._set_value("[1940, 1969]") == [1940, 1969]
-    cfg = Chion._apply_overrides!(Dict{String, Any}("model" => Dict{String, Any}("type" => "bessi")),
+    cfg = Chion._apply_overrides!(Dict{String, Any}("model" => Dict{String, Any}("type" => "chion")),
         ["model.alpha_dry" => "0.84", "spinup.type" => "none", "model.albedo_scheme.type" => "aging"])
     @test cfg["model"]["alpha_dry"] == 0.84 && cfg["spinup"]["type"] == "none"
     @test cfg["model"]["albedo_scheme"]["type"] == "aging"

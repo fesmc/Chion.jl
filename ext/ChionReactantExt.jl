@@ -1,5 +1,5 @@
 """
-Runs a `BESSIModel` through Reactant.jl: `to_backend(model, ReactantBackend())`. Loaded by
+Runs a `ChionModel` through Reactant.jl: `to_backend(model, ReactantBackend())`. Loaded by
 `using Reactant, CUDA`.
 
 The state, workspace and forcing become Reactant arrays (the compact forcing matrices dense, the
@@ -12,7 +12,7 @@ local index 1), once per `_step!` call, and stepped from the host. A traced loop
 module ChionReactantExt
 
 using Chion
-using Chion: BESSIModel, BESSIState, ColumnarStepWorkspace, KernelAbstractions
+using Chion: ChionModel, ChionState, ColumnarStepWorkspace, KernelAbstractions
 using Reactant
 using Reactant: @compile, ConcreteRNumber, Ops
 using CUDA
@@ -25,7 +25,7 @@ Chion._to_device(::Chion.ReactantBackend, a::AbstractArray) = Reactant.to_rarray
 Chion._forcing_to_device(::Chion.ReactantBackend, fields::NamedTuple) =
     map(x -> x isa AbstractArray ? Reactant.to_rarray(Array(x)) : x, fields)
 Chion._forcing_to_device(::Chion.ReactantBackend, fields) =
-    error("ReactantBackend supports BESSIModel only, not $(nameof(typeof(fields))).")
+    error("ReactantBackend supports ChionModel only, not $(nameof(typeof(fields))).")
 Chion._active_indices(::Union{Reactant.ConcretePJRTArray, Reactant.ConcreteIFRTArray}, indices) = Reactant.to_rarray(collect(Int, indices))
 
 """Kernels compiled with Reactant (models whose state arrays are Reactant arrays)."""
@@ -46,7 +46,7 @@ function _step_at!(fields, params, layering, boundary, workspace, active_indices
     return nothing
 end
 
-function Chion._step!(::ReactantExecution, model::BESSIModel, time_start::Int, time_stop::Int)
+function Chion._step!(::ReactantExecution, model::ChionModel, time_start::Int, time_stop::Int)
     time_stop >= time_start || return nothing
     args = (Chion.get_fields(model.state), model.params, model.grid.layering, model.boundary,
         model.cache.workspace, model.cache.active_indices, model.forcing.fields)
@@ -58,7 +58,7 @@ function Chion._step!(::ReactantExecution, model::BESSIModel, time_start::Int, t
 end
 
 # Kernels outside the column step run on a host copy.
-function Chion._update_diagnostics!(::ReactantExecution, model::BESSIModel)
+function Chion._update_diagnostics!(::ReactantExecution, model::ChionModel)
     host = to_backend(model, Chion.CPU())
     Chion.update_diagnostics!(host)
     for name in (:thickness, :wet_mass, :bulk_density, :liquid_water)
@@ -67,7 +67,7 @@ function Chion._update_diagnostics!(::ReactantExecution, model::BESSIModel)
     return model
 end
 
-Chion._reset_columns!(::ReactantExecution, model::BESSIModel, indices) =
+Chion._reset_columns!(::ReactantExecution, model::ChionModel, indices) =
     error("ReactantBackend cannot reset columns: use `set_active_mask!(…; reset_newly_inactive = false)`.")
 
 end

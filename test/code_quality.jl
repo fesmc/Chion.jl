@@ -29,7 +29,7 @@ end
             @test !occursin(r"::UInt8\b", text)
             @test !occursin(r"_uses_semix|SEB_SEMIX|SEB_BESSI|LONGWAVE_GRAYBODY|SEMIX_ALBEDO_", text)
             @test !occursin(r"isa\s+(Constant|Dynamic|Prescribed|Aging|Semix)Albedo\b", text)
-            @test !occursin(r"SnowpackPhysicalConstants|BESSIParameters|SnowpackGrid|RunOptions|SimulationIntegrator", text)
+            @test !occursin(r"SnowpackPhysicalConstants|BESSIParameters|SnowpackGrid|RunOptions|SimulationIntegrator|BESSI(Model|State|Cache)\b", text)
         end
     end
 end

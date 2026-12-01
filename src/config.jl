@@ -130,15 +130,15 @@ function _config_frequency(v)
 end
 
 const _NAMED_PARAMS = (grisv1 = ParamsGrISv1, aisv1 = ParamsAISv1)
-const _MODEL_TYPES = (bessi = (BESSIModel, Params), pdd = (PDDModel, PDDParams), itm = (ITMModel, ITMParams))
+const _MODEL_TYPES = (chion = (ChionModel, Params), pdd = (PDDModel, PDDParams), itm = (ITMModel, ITMParams))
 
 _config_number_type(name) = name == "Float32" ? Float32 : name == "Float64" ? Float64 :
     throw(ArgumentError("`number_type` must be \"Float64\" or \"Float32\"."))
 
 """The model type and its parameters from the `[model]` table."""
 function _config_params(d)
-    mtype = Symbol(lowercase(get(d, "type", "bessi")))
-    haskey(_MODEL_TYPES, mtype) || throw(ArgumentError("Unknown model type \"$mtype\"; use bessi, pdd or itm."))
+    mtype = Symbol(lowercase(get(d, "type", "chion")))
+    haskey(_MODEL_TYPES, mtype) || throw(ArgumentError("Unknown model type \"$mtype\"; use chion, pdd or itm."))
     M, P = _MODEL_TYPES[mtype]
     NF = _config_number_type(get(d, "number_type", "Float64"))
     kwargs = [Symbol(k) => _config_value(Symbol(k), v) for (k, v) in d if !(k in ("type", "number_type", "setup"))]
@@ -147,7 +147,7 @@ function _config_params(d)
         haskey(_NAMED_PARAMS, setup) || throw(ArgumentError("Unknown setup \"$setup\"; use GrISv1 or AISv1."))
         return M, _NAMED_PARAMS[setup](; NF, kwargs...)
     end
-    haskey(d, "setup") && throw(ArgumentError("`setup` applies to BESSI models only."))
+    haskey(d, "setup") && throw(ArgumentError("`setup` applies to Chion models only."))
     return M, P(; NF, kwargs...)
 end
 
@@ -255,8 +255,8 @@ function _run_config(path, cfg, set, base, outdir, backend_name, dry_run)
     forcing = _config_forcing(cfg["forcing"], base)
     M, params = _config_params(get(cfg, "model", Dict{String, Any}()))
     grid = Grid(forcing; NF = number_type(params), layering = _config_layering(get(cfg, "grid", Dict{String, Any}())))
-    boundary_kwargs = M === BESSIModel ? (; boundary = _config_boundary(get(cfg, "boundary", Dict{String, Any}()))) :
-        (haskey(cfg, "boundary") ? throw(ArgumentError("`[boundary]` applies to BESSI models only.")) : (;))
+    boundary_kwargs = M === ChionModel ? (; boundary = _config_boundary(get(cfg, "boundary", Dict{String, Any}()))) :
+        (haskey(cfg, "boundary") ? throw(ArgumentError("`[boundary]` applies to Chion models only.")) : (;))
     model = M(grid; forcing, params, backend = _ka_backend_from(backend_name), boundary_kwargs...)
     outputs = [_config_output(o, outdir) for o in get(cfg, "output", Any[])]
     sim = Simulation(model;

@@ -4,7 +4,7 @@
 
 Chion.jl is a Julia package for fast snowpack and firn mass and energy balance on CPUs and GPUs. It
 computes the surface mass balance of ice sheets and snow-covered land from atmospheric forcing. The
-main model, `BESSIModel`, is a layered column model: a surface energy balance (SEMIX-type turbulent
+main model, `ChionModel`, is a layered column model: a surface energy balance (SEMIX-type turbulent
 fluxes, parameterized longwave, Robin surface boundary) over snow and firn layers with accumulation,
 melt, densification, percolation and refreezing, plus a thermal ice substrate. `PDDModel` and
 `ITMModel` are bulk alternatives. Columns are independent, so one GPU thread or CPU task steps one
@@ -47,7 +47,7 @@ differentiable.
   arrays. Use `zero(NF)`, `one(NF)`, `NF(0.5)`, `oftype(x, 0.5)`, `convert(NF, 1//2)`, or rational
   literals. `NF` is the model's number type (`Params(; NF)`, Float64 or Float32 today); write code so that it may
   also be a ForwardDiff `Dual` or a Reactant traced number. Literal defaults are fine in host-side
-  constructors whose values are converted to `NF` afterwards (`BESSIModel` keywords,
+  constructors whose values are converted to `NF` afterwards (`ChionModel` keywords,
   the `@kwdef` defaults of the schemes and `Layering`, `_param_defaults`, example configs)
 - Absolute thresholds such as `EPS_TINY = 1e-12` are below one Float32 ulp of typical layer masses.
   A `while` loop or convergence test needs a relative floor (`_roundoff_floor`), or it can hang in
@@ -81,7 +81,7 @@ differentiable.
 
 - Reactant-specific code lives in `ext/ChionReactantExt.jl` (`ReactantBackend()`; needs `using Reactant,
   CUDA`, also on the CPU), tested by `test/reactant/runtests.jl` in its own environment. It moves a
-  `BESSIModel` with `to_backend` (dense forcing, transposed layers) and compiles one column step with
+  `ChionModel` with `to_backend` (dense forcing, transposed layers) and compiles one column step with
   the step index traced (the forcing is sliced with `Ops.dynamic_slice`, the kernel runs at index 1),
   stepped from the host. Model-level differences go through the execution trait (`_execution`,
   `NativeExecution`/`ReactantExecution`), never through `isa` tests. The reverse-mode prototype is
@@ -89,7 +89,7 @@ differentiable.
 - **No reachable throw path in kernels**: no `@assert`, error, un-elided bounds check, `InexactError`
   from `convert`/`round(Int, …)` or integer division by zero. These lower to traps that fail
   compilation even if never hit. Validate arguments in host-side constructors instead (as
-  `BESSIModel` does)
+  `ChionModel` does)
 - `ifelse` evaluates both branches: select the *index*, not the loads (`x[ifelse(c, i, n)]`)
 - Functions traced by Reactant outside kernels must be branch-free on values: use `ifelse`, `min`,
   `max`, `clamp` instead of `if`, `? :`, `&&`, `||`
@@ -173,21 +173,21 @@ differentiable.
 `src/` holds the infrastructure (schemes, params, grid, forcing, state, model, step, outputs,
 simulation, TOML config); `src/processes/` holds one file per process (`albedo.jl`,
 `densification.jl`, `energy_flux.jl`, `percolation.jl`, …) with the kernel-side methods of its
-schemes. The API follows Laddie.jl: `Grid` → model (`BESSIModel`, `PDDModel`, `ITMModel`) →
+schemes. The API follows Laddie.jl: `Grid` → model (`ChionModel`, `PDDModel`, `ITMModel`) →
 `Simulation`. The object structure of a run (abbreviated):
 
 ```
 Simulation
-├── model :: BESSIModel                 # mutable; knows nothing about time beyond the loaded year
+├── model :: ChionModel                 # mutable; knows nothing about time beyond the loaded year
 │   ├── grid :: Grid{NF}                # ncol, optional SpatialLayout (x, y, is, js, mask),
 │   │   └── layering :: Layering{NF}    # Ntot, mass_max/split/min, near-surface thicknesses, substrate
-│   ├── state :: BESSIState             # prognostic arrays only:
+│   ├── state :: ChionState             # prognostic arrays only:
 │   │                                   #   layers (layer, column), TransposedLayerMatrix on a GPU:
 │   │                                   #     mass, mass_w, density, temperature, ice_temperature
 │   │                                   #   per column: N, mass_base, smb_ice, runoff, melt, refreezing,
 │   │                                   #     vapor_mass, sublimation, *_sum SEB accumulators, Tsrf,
 │   │                                   #     albedo, snow_age_days, w_snow_max
-│   ├── cache :: BESSICache             # workspace (heat solve, boundary_enthalpy), diagnostics
+│   ├── cache :: ChionCache             # workspace (heat solve, boundary_enthalpy), diagnostics
 │   │                                   # (thickness, wet_mass, bulk_density, liquid_water), active columns
 │   ├── params :: Params{NF, schemes…}  # physical constants + typed scheme slots, each scheme
 │   │                                   # carrying its coefficients (isbits, passed to kernels)
@@ -218,7 +218,7 @@ forcing = SnowpackForcing(dt_days = [1.0, 1.0], ncol = 4, air_temperature_c = [-
     snowfall_mm_day = 1.0, rainfall_mm_day = 0.0, shortwave_down = [120.0, 140.0],
     wind_speed = 3.0, latitude_deg = 70.0,
     time_values = [DateTime(2001, 1, 1, 12), DateTime(2001, 1, 2, 12)])
-fieldtree(Simulation(BESSIModel(Grid(4); forcing)); maxdepth = 3)
+fieldtree(Simulation(ChionModel(Grid(4); forcing)); maxdepth = 3)
 ```
 
 List the implementations of a scheme with `using InteractiveUtils; subtypes(Chion.AbstractAlbedoScheme)`.
@@ -229,7 +229,7 @@ List the implementations of a scheme with `using InteractiveUtils; subtypes(Chio
 using Chion
 forcing = Forcing("/path/MARv3.14.3-10km-daily-ERA5-{year}.nc"; surface_fluxes = :parameterized)
 grid = Grid(forcing; layering = Layering(Ntot = 15))
-model = BESSIModel(grid; forcing, params = Params())   # ParamsAISv1() for Antarctica; backend = CUDABackend()
+model = ChionModel(grid; forcing, params = Params())   # ParamsAISv1() for Antarctica; backend = CUDABackend()
 sim = Simulation(model; years = 1980:1989, spinup = CycledSpinup(1960:1979; cycles = 2),
     output = OutputConfig(dir = "output/x", restart_every = 10,
         outputs = [Output("monthly.nc"; variables = :monthly, frequency = :monthly)]))
@@ -238,7 +238,7 @@ run!(sim)                  # run!(sim; years = 1) continues year by year; time_s
 
 The same as a TOML file: `julia --project -m Chion examples/configs/greenland_parameterized.toml`
 (`[grid]` = `Layering`, `[model]` = `Params` fields with schemes by name or as tables with `type`).
-In-memory forcing: `BESSIModel(Grid(n); forcing = SnowpackForcing(…))`. Coupling: `yearly_step!(sim)`,
+In-memory forcing: `ChionModel(Grid(n); forcing = SnowpackForcing(…))`. Coupling: `yearly_step!(sim)`,
 `set_active_mask!`, `set_input!`. Without a `Simulation` (AD): `integrate!(model, steps)`. For a GPU,
 `using CUDA` and `backend = CUDABackend()` (or `to_backend(model, CUDABackend())`); `cpu_state(model)`
 copies the state back.
@@ -247,7 +247,7 @@ copies the state back.
 
 `run!`/`time_step!` (`src/simulation.jl`) spin up once, then advance the clock year by year:
 `update_forcing!` loads the year, `_advance!` steps up to the next end of an output period and records
-the outputs. `_step!(model, …)` (`src/model.jl`) dispatches on the model type; for BESSI
+the outputs. `_step!(model, …)` (`src/model.jl`) dispatches on the model type; for `ChionModel`
 `_step_columns!` (`src/step.jl`) splits the range into blocks and calls `_launch_step_columns!`,
 which steps every active column over the block:
 

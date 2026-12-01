@@ -5,7 +5,7 @@ function _layered_model()
     grid = Grid(1; layering = Layering(Ntot = 8, near_surface_layer_max_thicknesses_m = (0.02, 0.05, 0.10, 0.30)))
     forcing = SnowpackForcing(dt_days = [1.0], ncol = 1, air_temperature_c = -20.0, snowfall_mm_day = 0.0,
         rainfall_mm_day = 0.0, shortwave_down = 0.0, latitude_deg = 70.0)
-    return BESSIModel(grid; forcing)
+    return ChionModel(grid; forcing)
 end
 
 _remesh!(model, state) = Chion._remesh_near_surface_layers!(state.N, state.mass, state.mass_w,

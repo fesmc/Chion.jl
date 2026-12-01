@@ -4,7 +4,7 @@ CurrentModule = Chion
 
 # Diurnal Shortwave Cycle
 
-Chion can subdivide a daily BESSI forcing step to resolve the daytime
+Chion can subdivide a daily forcing step to resolve the daytime
 shortwave peak. The scheme reconstructs an idealized solar cycle whose
 full-day mean equals the supplied shortwave forcing. An optional sinusoidal
 air-temperature cycle can be applied over the same substeps.
@@ -14,7 +14,7 @@ can exceed the energy needed for melt even when the daily mean does not. The
 substeps capture this without sub-daily forcing. They redistribute shortwave
 energy within the day but never change its daily total.
 
-The feature is enabled by default (calibrated for daily GrIS forcing) and applies only to `BESSIModel`.
+The feature is enabled by default (calibrated for daily GrIS forcing) and applies only to `ChionModel`.
 It is the `diurnal_cycle` slot of [`Params`](@ref): [`DiurnalSubsteps`](@ref)`()`
 (the default) or [`NoDiurnalCycle`](@ref)`()`.
 
@@ -206,4 +206,4 @@ every substep uses the same daily cloudiness. Prescribed melt
 (`prescribed_melt`) is distributed over the substeps in proportion to the
 reconstructed net shortwave when `q_sw_net` is prescribed and positive, and
 otherwise in proportion to the substep length. Both preserve the daily total. Each substep then executes the
-normal BESSI column process sequence.
+normal column process sequence.

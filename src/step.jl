@@ -1,4 +1,4 @@
-"""BESSI column stepping and CPU/GPU schedulers."""
+"""`ChionModel` column stepping and CPU/GPU schedulers."""
 
 @inline _workspace_array(storage, ::Type{NF}, dims::Vararg{Int,N}) where {NF <: Real, N} =
     similar(storage, NF, dims...)
@@ -883,7 +883,7 @@ end
 end
 
 """
-    _step_columns!(model::BESSIModel, time_start, time_stop)
+    _step_columns!(model::ChionModel, time_start, time_stop)
 
 Advance the active columns of `model` over the forcing steps `time_start:time_stop` of the loaded
 forcing year, in launches of `_step_time_block_steps` steps.

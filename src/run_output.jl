@@ -97,7 +97,7 @@ function _toml_value(scheme)
     return table
 end
 
-_model_type_name(::BESSIModel) = "bessi"
+_model_type_name(::ChionModel) = "chion"
 _model_type_name(::PDDModel) = "pdd"
 _model_type_name(::ITMModel) = "itm"
 
@@ -134,7 +134,7 @@ function _run_metadata(sim)
     )
 end
 
-_boundary_metadata(model::BESSIModel) =
+_boundary_metadata(model::ChionModel) =
     Dict{String, Any}("surface" => _toml_value(model.boundary.surface), "bottom" => _toml_value(model.boundary.bottom))
 _boundary_metadata(model) = Dict{String, Any}()
 

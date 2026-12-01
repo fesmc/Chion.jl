@@ -1,5 +1,5 @@
 #=
-Column diagnostics of a BESSI state and a per-column snapshot for inspection.
+Column diagnostics of a `ChionState` and a per-column snapshot for inspection.
 =#
 
 Base.@propagate_inbounds function _column_summary(N, mass, mass_w, density, idx, sample)
@@ -45,12 +45,12 @@ end
 end
 
 """
-    column_profile(model::BESSIModel, idx = 1) -> NamedTuple
+    column_profile(model::ChionModel, idx = 1) -> NamedTuple
 
 The active layers of column `idx` (host copies): `N`, `mass`, `mass_w`, `density`, `temperature`,
 `thickness` (m), and the column's `albedo`, `Tsrf` and `smb_ice`.
 """
-function column_profile(model::BESSIModel, idx::Int = 1)
+function column_profile(model::ChionModel, idx::Int = 1)
     state = cpu_state(model)
     n = state.N[idx]
     mass = state.mass[1:n, idx]

@@ -491,7 +491,7 @@ above-melting-point surface.
 ## Boundary Conditions
 
 The surface and bottom closures of the implicit heat solve are the `boundary` slot of a
-`BESSIModel`, `BESSIModel(grid; forcing, boundary = BoundaryConditions(surface = …, bottom = …))`
+`ChionModel`, `ChionModel(grid; forcing, boundary = BoundaryConditions(surface = …, bottom = …))`
 (`[boundary]` in TOML):
 
 | Boundary | Condition | Closure |

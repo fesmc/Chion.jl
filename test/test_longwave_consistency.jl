@@ -5,7 +5,7 @@ _one_column_forcing() = SnowpackForcing(dt_days = [1.0], ncol = 1, air_temperatu
 
 @testset "Thin-layer Robin boundary preserves insulated equilibrium" begin
     params = Params(ϵ_snow = 0.0)    # the fluxes are prescribed; no longwave emission
-    m = BESSIModel(Grid(1; layering = Layering(Ntot = 1, ice_substrate_layers = 0)); forcing = _one_column_forcing(),
+    m = ChionModel(Grid(1; layering = Layering(Ntot = 1, ice_substrate_layers = 0)); forcing = _one_column_forcing(),
         params)
     for mass in (100., 1e-8)
         s = m.state; s.N[1] = 1; s.mass[1, 1] = mass; s.density[1, 1] = 300.
@@ -23,7 +23,7 @@ end
 
 @testset "Graybody longwave equilibrium with prescribed incident radiation" begin
     grid = Grid(1; layering = Layering(Ntot = 2, ice_substrate_layers = 0))
-    gray = BESSIModel(grid; forcing = _one_column_forcing(), params = Params(ϵ_snow = .98, eps_ice = .98))
+    gray = ChionModel(grid; forcing = _one_column_forcing(), params = Params(ϵ_snow = .98, eps_ice = .98))
     legacy = Params(surface_energy_balance_scheme = BESSISurfaceEnergyBalance(), ϵ_snow = .98, eps_ice = .98)
     c = gray.params; dt = 10800.; incident = c.σ * c.T0^4
     f = Chion.SnowpackStepForcing(c.T0, .125, 0., 0., 0., 0.;

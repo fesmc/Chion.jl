@@ -93,7 +93,7 @@ $(TYPEDFIELDS)
     check_nans::Bool = false
 end
 
-_checked_fields(::BESSIModel) = (:mass, :mass_w, :density, :temperature, :ice_temperature, :Tsrf, :albedo,
+_checked_fields(::ChionModel) = (:mass, :mass_w, :density, :temperature, :ice_temperature, :Tsrf, :albedo,
     :smb_ice, :runoff, :melt, :refreezing, :vapor_mass)
 _checked_fields(model::AbstractSnowModel) = fieldnames(typeof(model.state))
 
@@ -195,7 +195,7 @@ state; `restart` (a file from [`write_restart`](@ref)) replaces it and skips the
 
 ```julia
 forcing = Forcing("/data/MAR/MARv3.14.3-10km-daily-ERA5-{year}.nc"; surface_fluxes = :parameterized)
-model = BESSIModel(Grid(forcing); forcing, params = Params())
+model = ChionModel(Grid(forcing); forcing, params = Params())
 sim = Simulation(model; years = 1940:2026, spinup = CycledSpinup(1940:1969; cycles = 5),
     output = OutputConfig(dir = "output/gris", restart_every = 10,
         outputs = [Output("monthly.nc"; variables = :monthly, frequency = :monthly)]))
@@ -494,14 +494,14 @@ set_active_mask!(sim::Simulation, mask; kwargs...) = (set_active_mask!(sim.model
 set_input!(sim::Simulation, name::Symbol, values) = (set_input!(sim.model, name, values); sim)
 
 """
-    yearly_step!(sim::Simulation{<:BESSIModel}) -> NamedTuple
+    yearly_step!(sim::Simulation{<:ChionModel}) -> NamedTuple
 
 Run the next forcing year of `sim` (which must be at the start of a year) and return the coupling
 fields of an ice-sheet model: `smb_ice_yearly`, the change of `smb_ice` over the year
 (kg m⁻², zero in inactive columns), and `mean_T_srf_K`, the time-mean surface temperature (K, NaN
 in inactive columns), as column vectors and, with a spatial grid, as y–x matrices (`*_grid`).
 """
-function yearly_step!(sim::Simulation{<:BESSIModel})
+function yearly_step!(sim::Simulation{<:ChionModel})
     sim.clock.step == 1 || throw(ArgumentError("`yearly_step!` must start at the beginning of a forcing year."))
     finished(sim) && throw(ArgumentError("The simulation has finished."))
     model = sim.model
@@ -539,7 +539,7 @@ end
     smbstats(sim_or_model) -> NamedTuple
 
 Column means (kg m⁻²) of the cumulative mass fluxes since the start of the model, and with column
-areas in the forcing their totals (Gt): `smb_ice`, `melt`, `runoff`, `refreezing` (BESSI also
+areas in the forcing their totals (Gt): `smb_ice`, `melt`, `runoff`, `refreezing` (`ChionModel` also
 `sublimation`).
 """
 smbstats(sim::Simulation) = smbstats(sim.model)
@@ -554,7 +554,7 @@ function smbstats(model::AbstractSnowModel)
     return (; mean_kg_m2 = means, total_Gt = totals)
 end
 
-_smbstats_fields(::BESSIModel) = (:smb_ice, :melt, :runoff, :refreezing, :sublimation)
+_smbstats_fields(::ChionModel) = (:smb_ice, :melt, :runoff, :refreezing, :sublimation)
 _smbstats_fields(::PDDModel) = (:smb_ice, :runoff)
 _smbstats_fields(::ITMModel) = (:smb_ice, :melt_cum, :runoff_cum, :refreezing_cum)
 _active_mean(values, active) = (host = _host_vector(values); sum(host[active]) / count(active))

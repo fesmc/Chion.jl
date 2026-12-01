@@ -13,7 +13,7 @@ to other models, GPUs and automatic differentiation:
    vertical [`Layering`](@ref)
 2. build the forcing: a file-backed [`Forcing`](@ref) or an in-memory
    [`SnowpackForcing`](@ref) (see its docstring below for the optional fields)
-3. build `BESSIModel`, `PDDModel` or `ITMModel` with its parameters
+3. build `ChionModel`, `PDDModel` or `ITMModel` with its parameters
    ([`Params`](@ref), [`PDDParams`](@ref), [`ITMParams`](@ref))
 4. wrap it in a `Simulation` and call `run!`, or step the model directly
 
@@ -25,7 +25,7 @@ julia> grid = Grid(2; layering = Layering(Ntot = 20));
 julia> forcing = SnowpackForcing(dt_days = ones(3), ncol = 2, air_temperature_c = -5.0,
            snowfall_mm_day = 2.0, rainfall_mm_day = 0.0, shortwave_down = 100.0, latitude_deg = 70.0);
 
-julia> model = BESSIModel(grid; forcing, params = Params(albedo_scheme = AgingAlbedo()));
+julia> model = ChionModel(grid; forcing, params = Params(albedo_scheme = AgingAlbedo()));
 
 julia> sim = Simulation(model; verbose = false);
 
@@ -43,7 +43,7 @@ source and the loaded calendar year). Their fields are forwarded, so
 `model.Ntot` the grid, and `model.year` the loaded forcing year. A model knows
 nothing about time beyond the loaded forcing year; a `Simulation` advances it.
 
-`BESSIModel` resolves the layered mass and energy balance. Its default
+`ChionModel` resolves the layered mass and energy balance. Its default
 parameters are the setup calibrated against MAR over Greenland for daily
 forcing (see [Parameters](parameters.md)). The default diurnal substeps
 require `latitude_deg` in the forcing; use
@@ -70,7 +70,7 @@ preserves the Fortran scheme's per-step `mmWE day^-1` fields (`smb`, `smbi`,
 `NF` sets the floating-point type of the grid, the parameters, the state and
 the forcing fields that the kernels read. The grid and the parameters must
 agree: `Grid(n; NF = Float32)` with `Params(; NF = Float32)`, or
-`BESSIModel(forcing; NF = Float32)`, which builds both. `PDDModel` and
+`ChionModel(forcing; NF = Float32)`, which builds both. `PDDModel` and
 `ITMModel` take `PDDParams(; NF)` and `ITMParams(; NF)` in the same way.
 
 ## Backends
@@ -82,14 +82,14 @@ extension).
 
 ```julia
 using CUDA
-model = BESSIModel(grid; forcing, backend = CUDABackend())
+model = ChionModel(grid; forcing, backend = CUDABackend())
 model = to_backend(model, CUDABackend())     # or move an existing model
 state = cpu_state(model)                     # host copy of the state
 set_state!(model, state)                     # copy a host state (e.g. a restart) back
 ```
 
 `ReactantBackend()` (after `using Reactant, CUDA`, the `ChionReactantExt` extension) runs a
-`BESSIModel` through Reactant.jl and XLA: the column step is compiled once per `integrate!` call or
+`ChionModel` through Reactant.jl and XLA: the column step is compiled once per `integrate!` call or
 forcing year and stepped from the host, and agrees with the CPU to roundoff
 (`test/reactant/runtests.jl`, its own environment). PDD and ITM models, resetting columns and
 device-side output accumulation are not available there.
@@ -136,7 +136,7 @@ finite differences (`test/test_autodiff.jl`):
 using Chion, ForwardDiff
 function melt(alpha_dry)
     NF = typeof(alpha_dry)
-    model = BESSIModel(Grid(n; NF); forcing, params = Params(; NF, alpha_dry))
+    model = ChionModel(Grid(n; NF); forcing, params = Params(; NF, alpha_dry))
     integrate!(model, 1:365)
     return sum(model.state.melt)
 end
@@ -192,7 +192,7 @@ tau_cs = clear_sky_transmissivity(model.params, 2000.0, 300.0)   # height (m), T
 Grid
 Layering
 SpatialLayout
-BESSIModel
+ChionModel
 PDDModel
 ITMModel
 to_backend
