@@ -16,12 +16,15 @@ Firn densification translated into array-backed kernels.
     density,
 ) = oftype(density, 3.7e7) * exp(oftype(density, 8.1e-2) * (melting_temperature - temperature) + oftype(density, 1.8e-2) * density)
 
+# Thermal metamorphism of Anderson (1976) with the constants of Dutra et al. (2010), except
+# c_ξ = 0.046 m³ kg⁻¹ (as in CLM; Oleson et al., 2013) instead of the 460 m³ kg⁻¹ printed in
+# Dutra et al. (2010), with which the term vanishes above ρ_ξ = 150 kg m⁻³.
 @inline _htessel_thermal_metamorphism(
     melting_temperature,
     temperature,
     density,
 ) = oftype(density, 2.8e-6) * exp(
-    -oftype(density, 4.2e-2) * (melting_temperature - temperature) - oftype(density, 460.0) * max(zero(density), density - oftype(density, 150.0)),
+    -oftype(density, 4.2e-2) * (melting_temperature - temperature) - oftype(density, 0.046) * max(zero(density), density - oftype(density, 150.0)),
 )
 
 """
