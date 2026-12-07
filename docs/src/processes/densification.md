@@ -69,8 +69,11 @@ and
 
 ```math
 \xi = 2.8\times 10^{-6}
-\exp\!\left(-4.2\times 10^{-2}(T_0 - T) - 460\max(0,\rho - 150)\right).
+\exp\!\left(-4.2\times 10^{-2}(T_0 - T) - 0.046\max(0,\rho - 150)\right).
 ```
+
+The coefficient 0.046 m³ kg⁻¹ follows CLM (Oleson et al., 2013). Dutra et al. (2010) give
+460 m³ kg⁻¹, with which thermal metamorphism vanishes above 150 kg m⁻³.
 
 When HTESSEL is active, retained liquid water can also compact low-density snow
 after the energy, melt, and percolation updates:
